@@ -10,9 +10,8 @@ const createAppointment = {
     durationMinutes: z.union([z.literal(45), z.literal(60)]).optional(),
     notes: z.string().max(1000).optional(),
     bookingKind: z.enum(["STANDARD", "CONSULTATION", "SESSION_CREDIT"]).default("STANDARD"),
-    consultationToken: z.string().min(1).max(1200).optional()
-  }).refine((body) => body.bookingKind !== "CONSULTATION" || Boolean(body.consultationToken), {
-    path: ["consultationToken"], message: "Verify the consultation phone number first."
+    consultationToken: z.string().min(1).max(1200).optional(),
+    consultationPhone: z.string().trim().min(8).max(32).optional()
   })
 };
 

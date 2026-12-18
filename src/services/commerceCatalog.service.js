@@ -19,13 +19,19 @@ async function requireActiveMembership(userId, db = prisma, booking = false) {
 }
 
 async function getCatalog(userId) {
-  const [packs, balance] = await Promise.all([
+  const consultationVerification = consultation.verificationMode();
+  const [packs, balance, user] = await Promise.all([
     prisma.sessionPack.findMany({ where: { isActive: true }, orderBy: { size: "asc" } }),
-    prisma.sessionCredit.count({ where: activeCredit(userId) })
+    prisma.sessionCredit.count({ where: activeCredit(userId) }),
+    consultationVerification === "ACCOUNT_PHONE"
+      ? prisma.user.findUnique({ where: { id: userId }, select: { phone: true } })
+      : null
   ]);
   return {
     checkoutAvailable: razorpay.configured(),
-    consultationAvailable: consultation.configured(),
+    consultationAvailable: Boolean(consultationVerification),
+    consultationVerification,
+    hasConsultationPhone: Boolean(consultation.savedPhone(user?.phone)),
     packs: packs.map((pack) => ({ size: pack.size, amountPaise: paise(pack.price) })),
     sessionCredits: balance
   };

@@ -80,13 +80,12 @@ async function assertNoConflict(coachId, scheduledAt, durationMinutes, excludeAp
 }
 
 async function create(userId, {
-  coachId, title, scheduledAt, durationMinutes = 60, notes, bookingKind = "STANDARD", consultationToken
+  coachId, title, scheduledAt, durationMinutes = 60, notes, bookingKind = "STANDARD", consultationToken, consultationPhone
 }, { onChatMessage } = {}) {
   const startsAt = new Date(scheduledAt);
   if (!Number.isFinite(startsAt.getTime()) || startsAt <= new Date()) throw ApiError.badRequest("Choose a future time.");
   const sessionLength = bookingKind === "CONSULTATION" ? 30 : durationMinutes;
   if (bookingKind !== "CONSULTATION" && ![45, 60].includes(sessionLength)) throw ApiError.badRequest("Choose a 45- or 60-minute coaching session");
-  const phoneHash = bookingKind === "CONSULTATION" ? consultation.bookingPhoneHash(userId, consultationToken) : null;
   const result = await prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT id FROM public.users WHERE id = ${userId} FOR UPDATE`;
     await db.$queryRaw`SELECT id FROM public.coaches WHERE id = ${coachId} FOR UPDATE`;
@@ -96,6 +95,10 @@ async function create(userId, {
     ]);
     if (!coach?.user.isActive) throw ApiError.notFound("Coach not found");
     if (!user?.isActive) throw ApiError.notFound("Client not found");
+    const consultationPhoneData = bookingKind === "CONSULTATION"
+      ? consultation.bookingPhone(user, { consultationToken, consultationPhone })
+      : null;
+    const phoneHash = consultationPhoneData?.phoneHash;
     if (user.role === "USER" && user.assignedCoachId && user.assignedCoachId !== coachId) {
       throw ApiError.forbidden("You can only book sessions with your assigned coach. Report a problem to request a change.");
     }
@@ -118,7 +121,19 @@ async function create(userId, {
       if (claim.count !== 1) throw ApiError.conflict("This phone number has already used its free consultation.");
     }
     if (credit) await db.sessionCredit.update({ where: { id: credit.id }, data: { appointmentId: appointment.id, usedAt: new Date() } });
-    if (user.role === "USER" && !user.assignedCoachId) await db.user.update({ where: { id: userId }, data: { assignedCoachId: coachId } });
+    const assignedCoachId = user.role === "USER" && !user.assignedCoachId ? coachId : undefined;
+    if (assignedCoachId || consultationPhoneData?.phoneToSave) {
+      try {
+        await db.user.update({
+          where: { id: userId }, data: { assignedCoachId, phone: consultationPhoneData?.phoneToSave }
+        });
+      } catch (error) {
+        if (consultationPhoneData?.phoneToSave && error.code === "P2002") {
+          throw ApiError.conflict("This phone number is already attached to a FitNerve account.");
+        }
+        throw error;
+      }
+    }
     return { appointment, coach, user };
   });
   const { appointment, coach, user } = result;
