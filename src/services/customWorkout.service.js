@@ -1,6 +1,7 @@
 const customWorkoutRepository = require("../repositories/customWorkout.repository");
 const prisma = require("../database/prismaClient");
 const ApiError = require("../utils/ApiError");
+const { displayUrl } = require("./workoutImage.service");
 
 function toDto(workout) {
   const latestCompletion = workout.completions?.[0];
@@ -18,7 +19,7 @@ function toDto(workout) {
     difficulty: workout.difficulty,
     categoryKey: workout.categoryKey,
     accentColor: workout.accentColor,
-    imageUrl: workout.imageUrl,
+    imageUrl: displayUrl(workout.imageUrl),
     videoUrl: workout.videoUrl,
     isAvailable: workout.isAvailable,
     createdAt: workout.createdAt,
@@ -33,7 +34,7 @@ function toDto(workout) {
       name: e.name,
       muscleGroup: e.muscleGroup,
       equipment: e.equipment,
-      imageUrl: e.imageUrl ?? null,
+      imageUrl: displayUrl(e.imageUrl) ?? null,
       videoUrl: e.videoUrl ?? null,
       sets: e.sets,
       reps: e.reps

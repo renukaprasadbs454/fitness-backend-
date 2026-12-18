@@ -1,4 +1,5 @@
 const fs = require("fs");
+const { randomUUID } = require("node:crypto");
 const path = require("path");
 const env = require("../config/env");
 const logger = require("../config/logger");
@@ -54,15 +55,15 @@ function detectImageType(buffer) {
 }
 
 function newFilename(ext) {
-  return `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+  return `${Date.now()}-${randomUUID()}${ext}`;
 }
 
 async function saveLocal(file, subfolder, type) {
   const dir = path.join(process.cwd(), env.storage.localUploadDir, subfolder);
-  fs.mkdirSync(dir, { recursive: true });
+  await fs.promises.mkdir(dir, { recursive: true });
   const filename = newFilename(type.ext);
   const destPath = path.join(dir, filename);
-  fs.writeFileSync(destPath, file.buffer);
+  await fs.promises.writeFile(destPath, file.buffer, { flag: "wx" });
   const storageKey = path.posix.join(env.storage.localUploadDir, subfolder, filename);
   return {
     url: `/${storageKey}`,
@@ -102,13 +103,13 @@ async function saveS3(file, subfolder, type) {
 }
 
 /** Stores an uploaded image. Returns { url, storageKey, mimeType } — mimeType is the detected one. */
-async function saveFile(file, subfolder) {
+async function saveFile(file, subfolder, { local = false } = {}) {
   const type = detectImageType(file?.buffer);
   if (!type) {
     throw ApiError.badRequest("That file isn't a supported image. Please choose a JPEG, PNG, WebP or HEIC photo.");
   }
 
-  const saved = env.storage.driver === "s3" ? await saveS3(file, subfolder, type) : await saveLocal(file, subfolder, type);
+  const saved = !local && env.storage.driver === "s3" ? await saveS3(file, subfolder, type) : await saveLocal(file, subfolder, type);
   return { ...saved, mimeType: type.mime };
 }
 

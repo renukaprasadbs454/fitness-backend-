@@ -6,8 +6,22 @@ const validate = require("../../middlewares/validate.middleware");
 const schemas = require("../../validators/workout.validator");
 const { ROLES } = require("../../constants/roles");
 const { cacheResponse, invalidate } = require("../../middlewares/cache.middleware");
+const upload = require("../../middlewares/upload.middleware");
+const asyncHandler = require("../../utils/asyncHandler");
+const ApiResponse = require("../../utils/ApiResponse");
+const workoutImages = require("../../services/workoutImage.service");
 
 const CACHE_PREFIX = "/api/v1/workouts";
+
+router.post("/images/private", authenticate, upload.single("file"), asyncHandler(async (req, res) => {
+  const imageUrl = await workoutImages.upload(req.file, "private");
+  return ApiResponse.success(res, 201, "Workout image uploaded", { imageUrl });
+}));
+router.post("/images/public", authenticate, requireRole(ROLES.ADMIN, ROLES.COACH), upload.single("file"), asyncHandler(async (req, res) => {
+  const imageUrl = await workoutImages.upload(req.file, "public");
+  return ApiResponse.success(res, 201, "Workout image uploaded", { imageUrl });
+}));
+router.get("/images/:visibility/:filename", workoutImages.serve);
 
 /**
  * @swagger

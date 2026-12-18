@@ -1,4 +1,6 @@
 const { z } = require("zod");
+const { workoutImageUrl } = require("./workoutImage.validator");
+const libraryImageUrl = workoutImageUrl({ allowPrivate: false }).nullable().optional();
 
 const CATEGORY_KEYS = ["WEIGHT_LOSS", "MUSCLE_GAIN", "STRENGTH", "CARDIO", "YOGA", "GENERAL_FITNESS"];
 const DIFFICULTIES = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
@@ -39,6 +41,8 @@ const createPlan = {
     durationMinutes: z.number().int().positive().max(300),
     difficulty: z.enum(DIFFICULTIES),
     accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "accentColor must be a hex color"),
+    imageUrl: libraryImageUrl,
+    videoUrl: z.string().url().max(2048).nullable().optional(),
     exercises: z.array(exerciseRef).optional()
   })
 };
@@ -54,7 +58,7 @@ const createExercise = {
     description: z.string().max(1000).optional(),
     muscleGroup: z.string().max(60).optional(),
     equipment: z.string().max(120).optional(),
-    imageUrl: z.string().url().max(2048).nullable().optional(),
+    imageUrl: libraryImageUrl,
     videoUrl: z.string().url().max(2048).nullable().optional(),
     caloriesPerRep: z.number().min(0).max(100).nullable().optional()
   })

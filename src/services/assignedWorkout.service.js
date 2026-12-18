@@ -8,6 +8,7 @@ const customWorkoutService = require("./customWorkout.service");
 const ApiError = require("../utils/ApiError");
 const { parsePagination, buildMeta } = require("../utils/pagination");
 const { toPlanDto } = require("./workout.service");
+const { displayUrl } = require("./workoutImage.service");
 
 async function requireUser(userId) {
   const user = await userRepository.findById(userId);
@@ -56,7 +57,7 @@ function toCustomAssignmentDto(workout) {
     difficulty: workout.difficulty,
     categoryKey: workout.categoryKey,
     accentColor: workout.accentColor,
-    imageUrl: workout.imageUrl,
+    imageUrl: displayUrl(workout.imageUrl),
     videoUrl: workout.videoUrl,
     isAvailable: workout.isAvailable,
     scheduledAt: workout.scheduledAt ?? null,
@@ -69,7 +70,7 @@ function toCustomAssignmentDto(workout) {
       name: e.name,
       muscleGroup: e.muscleGroup,
       equipment: e.equipment,
-      imageUrl: e.imageUrl ?? null,
+      imageUrl: displayUrl(e.imageUrl) ?? null,
       videoUrl: e.videoUrl ?? null,
       sets: e.sets,
       reps: e.reps
@@ -205,10 +206,11 @@ async function updateCustomAssignment(callerId, id, data, callerRole) {
   return toCustomAssignmentDto(updated);
 }
 
-async function copyCustomAssignment(callerId, id, { userId, scheduledAt, scheduleType, scheduleDays }, callerRole) {
+async function copyCustomAssignment(callerId, id, { userId, scheduledAt, scheduleType, scheduleDays, ...changes }, callerRole) {
   const source = await assignedWorkoutRepository.findCustomByIdForAssigner(id, callerId);
   if (!source) throw ApiError.notFound("Assigned workout not found");
   if (callerRole === "COACH") await assertCoachOwnsActiveAssignment(callerId, source, callerRole);
+  if (userId === callerId) throw ApiError.badRequest("You can't assign a workout to yourself");
   const targetUser = await requireUser(userId);
   await assertCanAssignTo(callerId, callerRole, targetUser);
 
@@ -227,7 +229,8 @@ async function copyCustomAssignment(callerId, id, { userId, scheduledAt, schedul
     scheduleDays: scheduleDays ?? [],
     assignedByUserId: source.assignedByUserId,
     createdByUserId: callerId,
-    exercises: source.exercises.map(({ name, muscleGroup, equipment, imageUrl, videoUrl, sets, reps }) => ({ name, muscleGroup, equipment, imageUrl, videoUrl, sets, reps }))
+    exercises: source.exercises.map(({ name, muscleGroup, equipment, imageUrl, videoUrl, sets, reps }) => ({ name, muscleGroup, equipment, imageUrl, videoUrl, sets, reps })),
+    ...changes
   });
   await notificationService.notify(userId, "WORKOUT_ASSIGNED", "New workout assigned", `You were sent a copy of "${copy.title}".`);
   return toCustomAssignmentDto(await assignedWorkoutRepository.findCustomByIdForAssigner(copy.id, callerId));

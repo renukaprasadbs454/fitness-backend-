@@ -196,6 +196,7 @@ model User {
   assignedWorkoutPlans     AssignedWorkoutPlan[]     @relation("AssignedWorkoutPlanRecipient")
   workoutPlansAssigned     AssignedWorkoutPlan[]     @relation("AssignedWorkoutPlanAssigner")
   workoutPlansCreated      AssignedWorkoutPlan[]     @relation("AssignedWorkoutPlanCreator")
+  workoutBundles           WorkoutBundleAssignment[]
   payments                 Payment[]
   googleCalendarConnection GoogleCalendarConnection?
   favoriteCoaches          FavoriteCoach[]
@@ -701,6 +702,24 @@ model AssignedWorkoutPlan {
 // ────────────────────────────────────────────────────────────
 // PHASE 2 — APPOINTMENT MODULE
 // ────────────────────────────────────────────────────────────
+
+model WorkoutBundleAssignment {
+  id             String   @id @default(uuid())
+  senderId       String   @map("sender_id")
+  requestId      String   @map("request_id")
+  requestHash    String   @map("request_hash")
+  title          String   @db.VarChar(120)
+  startDate      String   @map("start_date") @db.VarChar(10)
+  entries        Json
+  recipientCount Int      @map("recipient_count")
+  createdAt      DateTime @default(now()) @map("created_at")
+  sender         User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, requestId])
+  @@index([senderId, createdAt])
+  @@map("workout_bundle_assignments")
+  @@schema("public")
+}
 
 model Appointment {
   id              String            @id @default(uuid())

@@ -1,4 +1,5 @@
 const { z } = require("zod");
+const { workoutImageUrl } = require("./workoutImage.validator");
 
 const CATEGORY_KEYS = ["WEIGHT_LOSS", "MUSCLE_GAIN", "STRENGTH", "CARDIO", "YOGA", "GENERAL_FITNESS"];
 const DIFFICULTIES = ["BEGINNER", "INTERMEDIATE", "ADVANCED"];
@@ -9,7 +10,7 @@ const exerciseInput = z.object({
   name: z.string().trim().min(1).max(120),
   muscleGroup: z.string().max(60).optional(),
   equipment: z.string().max(120).optional(),
-  imageUrl: z.string().url().max(2048).nullable().optional(),
+  imageUrl: workoutImageUrl().nullable().optional(),
   videoUrl: z.string().url().max(2048).nullable().optional(),
   sets: z.number().int().positive().max(50).optional(),
   reps: z.number().int().positive().max(200).optional()
@@ -23,7 +24,7 @@ const createCustomWorkout = {
     difficulty: z.enum(DIFFICULTIES).optional(),
     categoryKey: z.enum(CATEGORY_KEYS).optional(),
     accentColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
-    imageUrl: z.string().url().max(2048).nullable().optional(),
+    imageUrl: workoutImageUrl().nullable().optional(),
     videoUrl: z.string().url().max(2048).nullable().optional(),
     isAvailable: z.boolean().optional(),
     scheduledAt: z.string().datetime({ offset: true }).nullable().optional(),

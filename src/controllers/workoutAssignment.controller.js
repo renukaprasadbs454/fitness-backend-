@@ -1,7 +1,18 @@
 const assignedWorkoutService = require("../services/assignedWorkout.service");
+const workoutBundleService = require("../services/workoutBundle.service");
 const asyncHandler = require("../utils/asyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
 const httpStatus = require("../constants/httpStatus");
+
+const listBundles = asyncHandler(async (req, res) => {
+  const { items, meta } = await workoutBundleService.list(req.user.id, req.query);
+  return ApiResponse.success(res, httpStatus.OK, "Workout bundles retrieved", items, meta);
+});
+
+const assignBundle = asyncHandler(async (req, res) => {
+  const bundle = await workoutBundleService.assign(req.user, req.body);
+  return ApiResponse.success(res, httpStatus.CREATED, "Workout bundle assigned", bundle);
+});
 
 const searchUsers = asyncHandler(async (req, res) => {
   const users = await assignedWorkoutService.searchUsers(req.user.id, req.query.search, req.user.role);
@@ -57,6 +68,8 @@ const removeCustomAssignment = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  listBundles,
+  assignBundle,
   updateCustomAssignment,
   removeCustomAssignment,
   searchUsers,

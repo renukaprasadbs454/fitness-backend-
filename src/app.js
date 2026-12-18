@@ -111,7 +111,7 @@ app.use(`/api/${env.apiVersion}`, generalLimiter);
 // ── Static file serving for local-driver uploads ────────
 app.use(
   `/${env.storage.localUploadDir}`,
-  express.static(env.storage.localUploadDir, { maxAge: "30d", immutable: true })
+  express.static(env.storage.localUploadDir, { maxAge: "30d", immutable: true, dotfiles: "ignore" })
 );
 
 // ── Admin frontend served from backend under /admin ─────

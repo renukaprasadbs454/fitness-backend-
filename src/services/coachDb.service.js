@@ -15,6 +15,7 @@ const HIDDEN_MODELS = [
   "DeviceToken",
   "GoogleCalendarConnection",
   "AdminAuditLog",
+  "WorkoutBundleAssignment",
   "PlatformIntegration",
   "SupportTicket",
   "CoachReport"

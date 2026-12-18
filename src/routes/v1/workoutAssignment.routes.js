@@ -3,6 +3,10 @@ const workoutAssignmentController = require("../../controllers/workoutAssignment
 const { authenticate } = require("../../middlewares/auth.middleware");
 const validate = require("../../middlewares/validate.middleware");
 const schemas = require("../../validators/workoutAssignment.validator");
+const { requireRole } = require("../../middlewares/role.middleware");
+
+router.get("/bundles", authenticate, requireRole("COACH", "ADMIN"), validate(schemas.listMyAssignedWorkouts), workoutAssignmentController.listBundles);
+router.post("/bundles", authenticate, requireRole("COACH", "ADMIN"), validate(schemas.assignBundle), workoutAssignmentController.assignBundle);
 
 /**
  * @swagger

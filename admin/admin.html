@@ -2547,9 +2547,17 @@
 
             <!-- Text / String / JSON fallback -->
             <template x-if="!field.isRelation && (field.type === 'String' || (field.type !== 'Boolean' && field.type !== 'Int' && field.type !== 'Float' && field.type !== 'Decimal' && field.type !== 'DateTime' && field.kind !== 'enum'))">
-              <input :type="['imageUrl', 'videoUrl'].includes(field.name) ? 'url' : 'text'" x-model="field.value"
+              <input :type="field.name === 'videoUrl' ? 'url' : 'text'" x-model="field.value"
                 :placeholder="['imageUrl', 'videoUrl'].includes(field.name) ? 'https://…' : field.name"
                 class="w-full px-3 py-2.5 bg-dark border border-dark-border rounded-xl text-sm text-white placeholder-slate-600 focus:outline-none focus:border-primary transition-colors">
+            </template>
+            <template x-if="field.name === 'imageUrl' && ['WorkoutPlan', 'Exercise'].includes(activeTableName)">
+              <label class="mt-2 block text-xs font-semibold text-primary">
+                <span x-text="field.uploading ? 'Uploading…' : 'Upload image'"></span>
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                  :disabled="field.uploading" @change="uploadLibraryImage(field, $event.target)"
+                  class="mt-1 block w-full text-xs text-slate-400">
+              </label>
             </template>
           </div>
         </template>
@@ -2561,7 +2569,7 @@
         <span class="text-xs text-slate-600" x-text="`${rowFormFields.length} field(s)`"></span>
         <div class="flex gap-2">
           <button @click="modals.dbInsert = false; modals.dbEdit = false" class="px-4 py-2 border border-dark-border text-slate-300 hover:bg-white/5 rounded-xl text-xs font-semibold transition-colors">Cancel</button>
-          <button @click="modals.dbInsert ? submitInsertRow() : submitEditRow()" class="px-4 py-2 bg-primary hover:bg-primary-light text-dark font-bold rounded-xl text-xs shadow-lg shadow-primary/10 flex items-center gap-1.5">
+          <button @click="modals.dbInsert ? submitInsertRow() : submitEditRow()" :disabled="rowFormFields.some(field => field.uploading)" class="px-4 py-2 bg-primary hover:bg-primary-light disabled:opacity-50 text-dark font-bold rounded-xl text-xs shadow-lg shadow-primary/10 flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
             <span x-text="modals.dbInsert ? 'Insert Row' : 'Save Changes'"></span>
           </button>
@@ -3489,6 +3497,29 @@
             }
             return payload?.data ?? null;
           });
+        },
+
+        async uploadLibraryImage(field, input) {
+          const file = input.files?.[0];
+          if (!file || field.uploading) return;
+          field.uploading = true;
+          const form = new FormData();
+          form.append("file", file);
+          const send = () => fetch("/api/v1/workouts/images/public", {
+            method: "POST", headers: { Authorization: `Bearer ${this.accessToken}` }, body: form
+          });
+          try {
+            let response = await send();
+            if (response.status === 401 && await this.refreshAccess()) response = await send();
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(payload?.message || "Unable to upload the image.");
+            field.value = payload.data.imageUrl;
+          } catch (error) {
+            this.showToast(error.message || "Unable to upload the image.", "error");
+          } finally {
+            field.uploading = false;
+            input.value = "";
+          }
         },
 
         toggleTheme() {

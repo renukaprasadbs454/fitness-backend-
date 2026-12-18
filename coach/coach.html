@@ -842,9 +842,12 @@
                 </div>
               </div>
 
+              <div class="mb-4">
+                <button type="button" @click="openBundlePlanner()" class="btn-primary rounded-xl px-4 py-2.5 text-sm">Plan a workout bundle</button>
+              </div>
               <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)] xl:gap-6">
                 <!-- New assignment -->
-                <div class="card">
+                <div class="card" x-ref="assignWorkoutCard">
                   <div class="border-b border-dark-border bg-gradient-to-r from-primary/10 via-transparent to-transparent px-5 py-4 sm:px-6">
                     <div class="flex items-center gap-3">
                       <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary-light">
@@ -927,6 +930,9 @@
 
                   <template x-if="assignForm.selectedUser && assignForm.mode === 'CUSTOM'">
                     <div class="space-y-3">
+                      <label class="block text-sm">Scheduled date and time
+                        <input type="datetime-local" x-model="assignForm.scheduledAt" class="mt-1 w-full rounded-xl border border-dark-border bg-dark px-3 py-2.5">
+                      </label>
                       <div>
                         <label class="mb-1.5 block text-xs text-slate-400">Category <span class="text-red-400">Required</span></label>
                         <select x-model="assignForm.categoryKey" required class="w-full rounded-xl border border-dark-border bg-dark px-3 py-2.5 text-sm text-white">
@@ -973,7 +979,10 @@
                       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label class="mb-1.5 block text-xs text-slate-400">Image link <span class="text-slate-600">Optional</span></label>
-                          <input type="url" x-model="assignForm.imageUrl" placeholder="https://…" class="w-full rounded-xl border border-dark-border bg-dark px-3 py-2.5 text-sm text-white placeholder-slate-600">
+                          <input type="text" x-model="assignForm.imageUrl" placeholder="https://…" class="w-full rounded-xl border border-dark-border bg-dark px-3 py-2.5 text-sm text-white placeholder-slate-600">
+                          <label class="mt-2 block text-xs text-slate-400">Upload workout image
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" :disabled="imageUploads > 0" @change="uploadWorkoutImage(assignForm, $event.target)" class="mt-1 block w-full">
+                          </label>
                         </div>
                         <div>
                           <label class="mb-1.5 block text-xs text-slate-400">Video link <span class="text-slate-600">Optional</span></label>
@@ -991,7 +1000,10 @@
                           </div>
                           <input x-model="row.name" placeholder="Name (e.g. Bench Press)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
                           <input x-model="row.muscleGroup" placeholder="Muscle group" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
-                          <input type="url" x-model="row.imageUrl" placeholder="Exercise image link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
+                          <input type="text" x-model="row.imageUrl" placeholder="Exercise image link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
+                          <label class="block text-xs text-slate-400">Upload exercise image
+                            <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" :disabled="imageUploads > 0" @change="uploadWorkoutImage(row, $event.target)" class="mt-1 block w-full">
+                          </label>
                           <input type="url" x-model="row.videoUrl" placeholder="Exercise video link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
                           <div class="grid grid-cols-2 gap-2">
                             <input type="number" min="1" x-model="row.sets" placeholder="Sets" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
@@ -1005,9 +1017,9 @@
 
                   <p x-show="assignFormError" x-text="assignFormError" class="mt-3 rounded-xl border border-orange-400/20 bg-orange-400/5 px-3.5 py-3 text-sm text-orange-300"></p>
                   <div x-show="assignForm.selectedUser" class="sticky bottom-0 z-10 -mx-5 mt-5 border-t border-dark-border bg-dark-card/95 px-5 pb-1 pt-4 backdrop-blur sm:-mx-6 sm:px-6">
-                    <button @click="submitAssignWorkout()" :disabled="assignFormSaving" class="btn-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm disabled:opacity-50">
+                    <button @click="submitAssignWorkout()" :disabled="assignFormSaving || imageUploads > 0" class="btn-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm disabled:opacity-50">
                       <span x-show="assignFormSaving" class="loader" style="border-top-color:#fff;border-color:rgba(255,255,255,0.3)"></span>
-                      <span x-text="assignFormSaving ? 'Sending…' : 'Assign workout to client'"></span>
+                      <span x-text="assignFormSaving ? 'Sending…' : assignForm.reassign ? 'Reassign workout' : 'Assign workout to client'"></span>
                       <svg x-show="!assignFormSaving" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7l7 7-7 7"/></svg>
                     </button>
                   </div>
@@ -1054,7 +1066,9 @@
                             <p x-show="a.type === 'custom'" class="text-xs text-slate-400 mt-1" x-text="(a.exercises || []).map((e) => e.name).join(', ')"></p>
                             <span class="badge mt-1.5" :class="a.type === 'custom' ? 'badge-orange' : 'badge-blue'" x-text="a.type === 'custom' ? 'Custom' : 'Library'"></span>
                           </div>
-                          <div class="flex gap-1 flex-shrink-0">
+                          <div class="flex flex-wrap justify-end gap-1">
+                            <button x-show="a.type === 'custom'" @click="reuseCustomWorkout(a, false)" class="p-1.5 text-xs text-primary-light">Copy</button>
+                            <button x-show="a.type === 'custom'" @click="reuseCustomWorkout(a, true)" class="p-1.5 text-xs text-primary-light">Reassign</button>
                             <button @click="openEditAssignment(a)" title="Edit" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5">
                               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                             </button>
@@ -1237,6 +1251,96 @@
   </div>
 
   <!-- Edit Assigned Workout Modal -->
+  <div x-show="modals.bundlePlanner" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <section x-ref="bundleDialog" role="dialog" aria-modal="true" aria-label="Workout bundles" class="card flex max-h-[90vh] w-full max-w-3xl flex-col gap-4 overflow-y-auto p-5">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xl font-bold">Workout bundles</h2>
+        <button type="button" :disabled="bundleSaving" @click="modals.bundlePlanner = false" class="text-sm text-slate-300">Close</button>
+      </div>
+      <p x-show="bundleMessage" x-text="bundleMessage" aria-live="polite" class="text-sm text-orange-300"></p>
+      <template x-if="!bundleReview">
+        <div class="space-y-4">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="text-sm">Bundle name <input x-model="bundleDraft.title" maxlength="120" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
+            <label class="text-sm">Start date <input x-model="bundleDraft.startDate" type="date" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="text-sm">Week
+              <select x-model.number="bundleWeek" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                <template x-for="week in 12" :key="week"><option :value="week" x-text="'Week ' + week"></option></template>
+              </select>
+            </label>
+            <label class="text-sm">Day
+              <select x-model.number="bundleDay" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                <template x-for="day in 7" :key="day"><option :value="day" x-text="bundleDayLabel((bundleWeek - 1) * 7 + day - 1)"></option></template>
+              </select>
+            </label>
+          </div>
+          <div class="flex flex-wrap items-end gap-2">
+            <label class="min-w-48 flex-1 text-sm">Workout
+              <select x-model="bundleWorkout" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                <option value="">Select a library or custom workout</option>
+                <template x-for="workout in bundleChoices()" :key="workout.kind + ':' + workout.workoutId">
+                  <option :value="workout.kind + ':' + workout.workoutId" x-text="workout.title + (workout.kind === 'CUSTOM' ? ' · Custom' : '')"></option>
+                </template>
+              </select>
+            </label>
+            <button type="button" @click="addBundleWorkout()" :disabled="!bundleWorkout" class="rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary-light disabled:opacity-50">Add workout</button>
+          </div>
+          <ul class="space-y-2">
+            <template x-for="entry in [...bundleDraft.entries].sort((a, b) => a.dayOffset - b.dayOffset)" :key="bundleEntryKey(entry)">
+              <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dark-border p-2 text-sm">
+                <span x-text="bundleDayLabel(entry.dayOffset) + ' · ' + entry.title"></span>
+                <input x-show="entry.kind === 'PLAN'" x-model="entry.note" placeholder="Optional note" aria-label="Note for this workout" maxlength="500" class="rounded-lg border border-dark-border bg-dark px-2 py-1">
+                <button type="button" @click="bundleDraft.entries = bundleDraft.entries.filter(item => bundleEntryKey(item) !== bundleEntryKey(entry))" class="text-primary-light">Remove</button>
+              </li>
+            </template>
+          </ul>
+          <label class="block text-sm">Find clients <input type="search" x-model="bundleClientSearch" @input.debounce.250ms="searchBundleClients()" placeholder="Name, username or email" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
+          <div class="flex flex-wrap gap-2">
+            <template x-for="client in bundleDraft.clients" :key="client.id">
+              <button type="button" @click="bundleDraft.clients = bundleDraft.clients.filter(item => item.id !== client.id)" class="rounded-lg bg-primary/15 px-2 py-1 text-sm" x-text="client.fullName + ' ×'"></button>
+            </template>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <template x-for="client in bundleClients.filter(item => !bundleDraft.clients.some(selected => selected.id === item.id))" :key="client.id">
+              <button type="button" :disabled="bundleDraft.clients.length >= 20" @click="bundleDraft.clients.push(client)" class="rounded-lg border border-dark-border px-2 py-1 text-sm" x-text="'+ ' + client.fullName + ' · ' + client.email"></button>
+            </template>
+          </div>
+          <button type="button" @click="reviewBundle()" class="btn-primary rounded-lg px-4 py-2 text-sm">Review bundle</button>
+          <div x-show="bundleHistory.length" class="space-y-2 border-t border-dark-border pt-3">
+            <h3 class="font-semibold">Previously assigned bundles</h3>
+            <template x-for="bundle in bundleHistory" :key="bundle.id">
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dark-border p-2 text-sm">
+                <span x-text="bundle.title + ' · ' + bundle.startDate + ' · ' + bundle.entries.length + ' workouts'"></span>
+                <div class="flex gap-3">
+                  <button type="button" @click="loadBundleDraft(bundle, false)" class="text-primary-light">Copy</button>
+                  <button type="button" @click="loadBundleDraft(bundle, true)" class="text-primary-light">Reassign</button>
+                </div>
+              </div>
+            </template>
+            <button x-show="bundleHasMore" type="button" @click="loadBundleHistory(bundlePage + 1)" class="text-sm text-primary-light">Load more</button>
+          </div>
+        </div>
+      </template>
+      <template x-if="bundleReview">
+        <div class="space-y-3">
+          <h3 class="font-bold" x-text="bundleDraft.title"></h3>
+          <p class="text-sm text-slate-400" x-text="bundleDraft.clients.map(client => client.fullName).join(', ')"></p>
+          <ul class="space-y-1 text-sm">
+            <template x-for="entry in [...bundleDraft.entries].sort((a, b) => a.dayOffset - b.dayOffset)" :key="bundleEntryKey(entry)">
+              <li x-text="bundleDayLabel(entry.dayOffset) + ' · ' + entry.title + (entry.note ? ' · ' + entry.note : '')"></li>
+            </template>
+          </ul>
+          <div class="flex gap-3">
+            <button type="button" @click="sendBundle()" :disabled="bundleSaving" class="btn-primary rounded-lg px-4 py-2 text-sm disabled:opacity-50" x-text="bundleSaving ? 'Sending…' : bundleDraft.reassign ? 'Reassign' : 'Assign'"></button>
+            <button type="button" @click="bundleReview = false" :disabled="bundleSaving" class="text-sm text-primary-light">Edit bundle</button>
+          </div>
+        </div>
+      </template>
+    </section>
+  </div>
+
   <div x-show="modals.editAssignment" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/70" @click="modals.editAssignment = false"></div>
     <div class="relative bg-dark-card border border-dark-border rounded-2xl p-6 w-full max-w-lg max-h-[90vh] flex flex-col">
@@ -1273,6 +1377,12 @@
               <label class="block text-xs text-slate-500 mb-1.5">Description</label>
               <input x-model="editForm.description" class="w-full px-3 py-2.5 bg-dark border border-dark-border rounded-xl text-sm text-white">
             </div>
+            <label class="block text-sm">Workout image URL
+              <input type="text" x-model="editForm.imageUrl" placeholder="https://…" class="w-full px-3 py-2.5 bg-dark border border-dark-border rounded-xl text-sm text-white">
+            </label>
+            <label class="block text-xs text-slate-400">Upload workout image
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" :disabled="imageUploads > 0" @change="uploadWorkoutImage(editForm, $event.target)" class="mt-1 block w-full">
+            </label>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs text-slate-500 mb-1.5">Duration (min)</label>
@@ -1302,7 +1412,10 @@
                 </div>
                 <input x-model="row.name" placeholder="Name" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
                 <input x-model="row.muscleGroup" placeholder="Muscle group" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
-                <input type="url" x-model="row.imageUrl" placeholder="Exercise image link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
+                <input type="text" x-model="row.imageUrl" placeholder="Exercise image link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
+                <label class="block text-xs text-slate-400">Upload exercise image
+                  <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" :disabled="imageUploads > 0" @change="uploadWorkoutImage(row, $event.target)" class="mt-1 block w-full">
+                </label>
                 <input type="url" x-model="row.videoUrl" placeholder="Exercise video link (optional)" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
                 <div class="grid grid-cols-2 gap-2">
                   <input type="number" min="1" x-model="row.sets" placeholder="Sets" class="w-full px-3 py-2 bg-dark border border-dark-border rounded-lg text-sm text-white placeholder-slate-600">
@@ -1318,7 +1431,7 @@
       <p x-show="editError" x-text="editError" class="mt-3 text-xs text-orange-400 flex-shrink-0"></p>
       <div class="flex justify-end gap-2 mt-4 pt-4 border-t border-dark-border flex-shrink-0">
         <button @click="modals.editAssignment = false" class="px-4 py-2 border border-dark-border text-slate-300 hover:bg-white/5 rounded-xl text-xs font-semibold">Cancel</button>
-        <button @click="submitEditAssignment()" :disabled="editSaving" class="btn-primary px-4 py-2 rounded-xl text-xs disabled:opacity-50" x-text="editSaving ? 'Saving…' : 'Save Changes'"></button>
+        <button @click="submitEditAssignment()" :disabled="editSaving || imageUploads > 0" class="btn-primary px-4 py-2 rounded-xl text-xs disabled:opacity-50" x-text="editSaving ? 'Saving…' : 'Save Changes'"></button>
       </div>
     </div>
   </div>
@@ -1537,7 +1650,7 @@
 
         allCoaches: [],
 
-        modals: { confirm: false, editAssignment: false, newChat: false, meetingLink: false, schedule: false },
+        modals: { confirm: false, editAssignment: false, bundlePlanner: false, newChat: false, meetingLink: false, schedule: false },
         confirmAction: { type: null, target: null, title: "", description: "", confirmLabel: "Confirm" },
 
         toasts: [],
@@ -1555,6 +1668,21 @@
         },
         assignFormError: "",
         assignFormSaving: false,
+        imageUploads: 0,
+        bundleDraft: { title: "", startDate: "", entries: [], clients: [], reassign: false },
+        bundleHistory: [],
+        bundlePage: 1,
+        bundleHasMore: false,
+        bundleWeek: 1,
+        bundleDay: 1,
+        bundleWorkout: "",
+        bundlePlans: [],
+        bundleClients: [],
+        bundleClientSearch: "",
+        bundleReview: false,
+        bundleSaving: false,
+        bundleMessage: "",
+        bundleRequest: null,
         sentAssignments: [],
         assignFilter: "ALL",
         assignmentsSearch: "",
@@ -1976,6 +2104,170 @@
           return { name: "", muscleGroup: "", imageUrl: "", videoUrl: "", sets: "", reps: "" };
         },
 
+        async uploadWorkoutImage(target, input) {
+          const file = input.files?.[0];
+          if (!file || this.imageUploads) return;
+          this.imageUploads += 1;
+          const form = new FormData();
+          form.append("file", file);
+          try {
+            const { imageUrl } = await this.apiRequest("POST", "/api/v1/workouts/images/private", form);
+            target.imageUrl = imageUrl;
+          } catch (error) {
+            this.showToast(error.message || "Unable to upload the image.", "error");
+          } finally {
+            this.imageUploads -= 1;
+            input.value = "";
+          }
+        },
+
+        async openBundlePlanner() {
+          if (!this.bundleDraft.startDate) this.bundleDraft.startDate = this.toLocalInput(new Date()).slice(0, 10);
+          this.modals.bundlePlanner = true;
+          const [history, catalog] = await Promise.allSettled([
+            this.loadBundleHistory(1), this.loadBundlePlans()
+          ]);
+          if (history.status === "rejected" || catalog.status === "rejected") {
+            this.bundleMessage = "Some workouts or previously assigned bundles could not be loaded.";
+          }
+        },
+
+        async loadBundlePlans() {
+          const plans = [];
+          for (let page = 1; ; page += 1) {
+            const items = await this.apiRequest("GET", `/api/v1/workouts?limit=100&page=${page}`);
+            plans.push(...items);
+            if (items.length < 100) break;
+          }
+          this.bundlePlans = plans;
+        },
+
+        async loadBundleHistory(page) {
+          try {
+            const items = await this.apiRequest("GET", `/api/v1/workout-assignments/bundles?limit=15&page=${page}`);
+            this.bundleHistory = page === 1 ? items : [...this.bundleHistory, ...items.filter(
+              (item) => !this.bundleHistory.some((bundle) => bundle.id === item.id)
+            )];
+            this.bundlePage = page;
+            this.bundleHasMore = items.length === 15;
+          } catch (error) {
+            this.bundleMessage = error.message || "Bundle history could not be loaded.";
+          }
+        },
+
+        async searchBundleClients() {
+          const query = this.bundleClientSearch.trim();
+          this.bundleClients = [];
+          if (!query) return;
+          try {
+            const users = await this.apiRequest("GET", `/api/v1/workout-assignments/search-users?search=${encodeURIComponent(query)}`);
+            if (query === this.bundleClientSearch.trim()) this.bundleClients = users.filter((user) => user.role === "USER");
+          } catch (error) {
+            this.bundleMessage = error.message || "Unable to search clients.";
+          }
+        },
+
+        bundleChoices() {
+          return [
+            ...this.bundlePlans.map((plan) => ({ kind: "PLAN", workoutId: plan.id, title: plan.title })),
+            ...this.sentAssignments.filter((workout) => workout.type === "custom")
+              .map((workout) => ({ kind: "CUSTOM", workoutId: workout.id, title: workout.title }))
+          ];
+        },
+
+        bundleEntryKey(entry) {
+          return `${entry.kind}:${entry.workoutId}:${entry.dayOffset}`;
+        },
+
+        bundleDate(dayOffset) {
+          const date = new Date(`${this.bundleDraft.startDate}T12:00:00`);
+          date.setDate(date.getDate() + dayOffset);
+          return date;
+        },
+
+        bundleDayLabel(dayOffset) {
+          const date = this.bundleDate(dayOffset);
+          return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : `Day ${dayOffset + 1}`;
+        },
+
+        addBundleWorkout() {
+          const choice = this.bundleChoices().find((item) => `${item.kind}:${item.workoutId}` === this.bundleWorkout);
+          if (!choice) return;
+          const entry = { ...choice, dayOffset: (this.bundleWeek - 1) * 7 + this.bundleDay - 1 };
+          if (this.bundleDraft.entries.some((item) => this.bundleEntryKey(item) === this.bundleEntryKey(entry))) {
+            this.bundleMessage = "That workout is already on this day.";
+            return;
+          }
+          if (this.bundleDraft.entries.length >= 84) {
+            this.bundleMessage = "A bundle can contain up to 84 workout entries.";
+            return;
+          }
+          this.bundleDraft.entries.push(entry);
+          this.bundleWorkout = "";
+          this.bundleMessage = "";
+        },
+
+        loadBundleDraft(bundle, reassign) {
+          this.bundleDraft = {
+            title: reassign ? bundle.title : `Copy of ${bundle.title}`.slice(0, 120),
+            startDate: this.toLocalInput(new Date()).slice(0, 10),
+            entries: bundle.entries.map((entry) => ({ ...entry })),
+            clients: [], reassign
+          };
+          this.bundleReview = false;
+          this.bundleWeek = 1;
+          this.bundleDay = 1;
+          this.bundleWorkout = "";
+          this.bundleClientSearch = "";
+          this.bundleClients = [];
+          this.bundleMessage = "";
+          this.bundleRequest = null;
+          this.$nextTick(() => this.$refs.bundleDialog.scrollTop = 0);
+        },
+
+        reviewBundle() {
+          const { title, entries, clients } = this.bundleDraft;
+          if (title.trim().length < 2 || !Number.isFinite(this.bundleDate(0).getTime()) || !entries.length || !clients.length) {
+            this.bundleMessage = "Enter a bundle name and valid start date, then add workouts and clients.";
+            return;
+          }
+          if (entries.length * clients.length > 300) {
+            this.bundleMessage = "Send at most 300 scheduled workouts at a time.";
+            return;
+          }
+          this.bundleMessage = "";
+          this.bundleReview = true;
+          this.$nextTick(() => this.$refs.bundleDialog.scrollTop = 0);
+        },
+
+        async sendBundle() {
+          if (this.bundleSaving) return;
+          this.bundleSaving = true;
+          const { title, startDate, entries, clients } = this.bundleDraft;
+          const payload = {
+            title: title.trim(), startDate, recipientIds: clients.map((client) => client.id),
+            entries: entries.map((entry) => ({ ...entry, timezoneOffset: this.bundleDate(entry.dayOffset).getTimezoneOffset() }))
+          };
+          const content = JSON.stringify(payload);
+          try {
+            if (this.bundleRequest?.content !== content) this.bundleRequest = { content, id: crypto.randomUUID() };
+            const bundle = await this.apiRequest("POST", "/api/v1/workout-assignments/bundles", { ...payload, requestId: this.bundleRequest.id });
+            this.bundleDraft = { title: "", startDate, entries: [], clients: [], reassign: false };
+            this.bundleRequest = null;
+            this.bundleReview = false;
+            this.bundleMessage = "";
+            this.bundleWeek = 1;
+            this.bundleDay = 1;
+            this.showToast(`Assigned ${bundle.entries.length} workout(s) to ${bundle.recipientCount} client(s).`);
+            this.fetchSentAssignments();
+            await this.loadBundleHistory(1);
+          } catch (error) {
+            this.bundleMessage = error.message || "Unable to send the bundle. Please try again.";
+          } finally {
+            this.bundleSaving = false;
+          }
+        },
+
         loadWorkoutPlans() {
           this.apiRequest("GET", "/api/v1/workouts?limit=100")
             .then((items) => { this.workoutPlans = Array.isArray(items) ? items : []; })
@@ -2002,6 +2294,21 @@
           this.assignFormError = "";
         },
 
+        reuseCustomWorkout(workout, reassign) {
+          this.resetAssignForm();
+          Object.assign(this.assignForm, {
+            mode: "CUSTOM", sourceId: workout.id, reassign, selectedUser: reassign ? workout.user : null,
+            title: workout.title, description: workout.description || "", durationMinutes: workout.durationMinutes ?? "",
+            difficulty: workout.difficulty, categoryKey: workout.categoryKey, accentColor: workout.accentColor,
+            imageUrl: workout.imageUrl || "", videoUrl: workout.videoUrl || "",
+            isAvailable: workout.isAvailable,
+            scheduledAt: workout.scheduledAt ? this.toLocalInput(workout.scheduledAt) : "",
+            scheduleType: workout.scheduleType, scheduleDays: workout.scheduleDays,
+            exercises: workout.exercises.length ? workout.exercises.map((exercise) => ({ ...exercise })) : [this.blankExercise()]
+          });
+          this.$refs.assignWorkoutCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        },
+
         submitAssignWorkout() {
           this.assignFormError = "";
           const f = this.assignForm;
@@ -2025,16 +2332,16 @@
               asCoachUserId: f.coachUserId || undefined
             };
           } else {
-            if (!f.title.trim() || !f.categoryKey || !f.durationMinutes || !f.difficulty || !f.accentColor) {
-              this.assignFormError = "Complete all required workout details: category, title, duration, difficulty, and accent color.";
+            if (!f.title.trim() || !f.categoryKey || !f.difficulty || !f.accentColor) {
+              this.assignFormError = "Enter the title, category, difficulty, and accent color.";
               return;
             }
-            if (!Number.isInteger(Number(f.durationMinutes)) || Number(f.durationMinutes) < 1 || Number(f.durationMinutes) > 300) {
+            if (f.durationMinutes && (!Number.isInteger(Number(f.durationMinutes)) || Number(f.durationMinutes) < 1 || Number(f.durationMinutes) > 300)) {
               this.assignFormError = "Enter a duration from 1 to 300 minutes.";
               return;
             }
             for (const [label, value] of [["Image", f.imageUrl], ["Video", f.videoUrl]]) {
-              if (value) {
+              if (value && !(label === "Image" && value.startsWith("/api/v1/workouts/images/"))) {
                 try {
                   const parsed = new URL(value.trim());
                   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("unsupported link");
@@ -2045,7 +2352,7 @@
               }
             }
             const exercises = this.cleanExercises(f.exercises);
-            if (exercises.length === 0) {
+            if (exercises.length === 0 && !f.sourceId) {
               this.assignFormError = "Add at least one exercise.";
               return;
             }
@@ -2053,16 +2360,25 @@
             body = {
               title: f.title.trim(),
               description: f.description.trim() || undefined,
-              durationMinutes: Number(f.durationMinutes),
+              durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : undefined,
               difficulty: f.difficulty,
               categoryKey: f.categoryKey,
               accentColor: f.accentColor,
-              imageUrl: f.imageUrl.trim() || undefined,
+              imageUrl: f.imageUrl.trim() || null,
               videoUrl: f.videoUrl.trim() || undefined,
               isAvailable: Boolean(f.isAvailable),
-              exercises,
+              scheduledAt: f.scheduledAt ? new Date(f.scheduledAt).toISOString() : null,
+              exercises: exercises.length ? exercises : undefined,
               asCoachUserId: f.coachUserId || undefined
             };
+            if (f.sourceId) {
+              path = `/api/v1/workout-assignments/custom/${f.sourceId}/copy`;
+              Object.assign(body, {
+                userId: f.selectedUser.id, scheduleType: f.scheduleType, scheduleDays: f.scheduleDays,
+                description: f.description.trim() || null, durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : null,
+                videoUrl: f.videoUrl.trim() || null
+              });
+            }
           }
 
           this.assignFormSaving = true;
@@ -2082,6 +2398,7 @@
             .map((row) => ({
               name: row.name.trim(),
               muscleGroup: row.muscleGroup?.trim() || undefined,
+              equipment: row.equipment?.trim() || undefined,
               imageUrl: row.imageUrl?.trim() || undefined,
               videoUrl: row.videoUrl?.trim() || undefined,
               sets: row.sets ? Number(row.sets) : undefined,
@@ -2109,10 +2426,11 @@
           this.editingAssignment = a;
           this.editError = "";
           if (a.type === "custom") {
-            const exercises = (a.exercises || []).map((e) => ({ name: e.name, muscleGroup: e.muscleGroup || "", imageUrl: e.imageUrl || "", videoUrl: e.videoUrl || "", sets: e.sets ?? "", reps: e.reps ?? "" }));
+            const exercises = (a.exercises || []).map((e) => ({ ...e }));
             this.editForm = {
               title: a.title || "",
               description: a.description || "",
+              imageUrl: a.imageUrl || "",
               durationMinutes: a.durationMinutes ?? "",
               difficulty: a.difficulty || "BEGINNER",
               categoryKey: a.categoryKey || "GENERAL_FITNESS",
@@ -2146,6 +2464,7 @@
             body = {
               title: f.title.trim(),
               description: f.description.trim() || null,
+              imageUrl: f.imageUrl.trim() || null,
               durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : null,
               difficulty: f.difficulty,
               categoryKey: f.categoryKey,

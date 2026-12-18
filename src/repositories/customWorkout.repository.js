@@ -17,8 +17,8 @@ const customWorkoutRepository = {
   findByIdForUser: (id, userId) =>
     prisma.customWorkout.findFirst({ where: { id, userId, isAvailable: true }, include: workoutInclude }),
 
-  create: (userId, { exercises, ...data }) =>
-    prisma.customWorkout.create({
+  create: (userId, { exercises, ...data }, db = prisma) =>
+    db.customWorkout.create({
       data: {
         ...data,
         userId,
@@ -29,21 +29,18 @@ const customWorkoutRepository = {
       include: workoutInclude
     }),
 
-  update: async (id, { exercises, ...data }) => {
-    if (exercises) {
-      await prisma.customWorkoutExercise.deleteMany({ where: { customWorkoutId: id } });
-    }
-    return prisma.customWorkout.update({
+  update: (id, { exercises, ...data }) =>
+    prisma.customWorkout.update({
       where: { id },
       data: {
         ...data,
-        exercises: exercises?.length
-          ? { create: exercises.map((e, idx) => ({ ...e, sortOrder: idx })) }
-          : undefined
+        exercises: exercises && {
+          deleteMany: {},
+          create: exercises.map((e, idx) => ({ ...e, sortOrder: idx }))
+        }
       },
       include: workoutInclude
-    });
-  },
+    }),
 
   delete: (id) => prisma.customWorkout.delete({ where: { id } })
 };
