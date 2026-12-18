@@ -2,6 +2,7 @@ const customWorkoutRepository = require("../repositories/customWorkout.repositor
 const prisma = require("../database/prismaClient");
 const ApiError = require("../utils/ApiError");
 const { displayUrl } = require("./workoutImage.service");
+const membershipService = require("./membership.service");
 
 function toDto(workout) {
   const latestCompletion = workout.completions?.[0];
@@ -53,10 +54,26 @@ async function getMine(userId, id) {
   return toDto(workout);
 }
 
-async function create(userId, data) {
-  const workout = await customWorkoutRepository.create(userId, {
+async function create(user, data) {
+  const workoutData = {
     ...data,
     scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : null
+  };
+  const membership = await membershipService.assertFeature(user, "workouts");
+  if (membership?.package.access?.customWorkoutLimit == null) {
+    return toDto(await customWorkoutRepository.create(user.id, workoutData));
+  }
+  const workout = await prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT id FROM public.users WHERE id = ${user.id} FOR UPDATE`;
+    const active = await membershipService.assertFeature(user, "workouts", db);
+    const limit = active?.package.access?.customWorkoutLimit;
+    if (limit != null) {
+      const count = await db.customWorkout.count({
+        where: { userId: user.id, assignedByUserId: null }
+      });
+      if (count >= limit) throw ApiError.conflict("Your plan's custom workout limit has been reached");
+    }
+    return customWorkoutRepository.create(user.id, workoutData, db);
   });
   return toDto(workout);
 }

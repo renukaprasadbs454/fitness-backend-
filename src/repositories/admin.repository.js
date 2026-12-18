@@ -1,8 +1,8 @@
 const prisma = require("../database/prismaClient");
 
 const adminRepository = {
-  createAuditLog: (adminId, action, targetType, targetId, metadata) =>
-    prisma.adminAuditLog.create({
+  createAuditLog: (adminId, action, targetType, targetId, metadata, db = prisma) =>
+    db.adminAuditLog.create({
       data: { adminId, action, targetType, targetId, metadata }
     }),
 

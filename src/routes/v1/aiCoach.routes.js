@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const chatController = require("../../controllers/aiCoach.controller");
 const { authenticate } = require("../../middlewares/auth.middleware");
+const { requireMembershipFeature } = require("../../middlewares/membership.middleware");
 
 /**
  * @swagger
@@ -19,6 +20,6 @@ const { authenticate } = require("../../middlewares/auth.middleware");
  *     responses:
  *       200: { description: Reply generated }
  */
-router.post("/coach-reply", authenticate, chatController.coachReply);
+router.post("/coach-reply", authenticate, requireMembershipFeature("chat"), chatController.coachReply);
 
 module.exports = router;

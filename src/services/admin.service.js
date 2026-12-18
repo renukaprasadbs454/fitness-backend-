@@ -587,6 +587,12 @@ function sanitizeModelData(modelInfo, data) {
   return sanitized;
 }
 
+function assertExplorerWritable(modelInfo) {
+  if (["Package", "Membership"].includes(modelInfo.name)) {
+    throw ApiError.forbidden("Manage packages and membership grants from the Memberships page");
+  }
+}
+
 async function createModelRow(modelName, data) {
   const models = getDatabaseSchema();
   const modelInfo = models.find(
@@ -597,6 +603,7 @@ async function createModelRow(modelName, data) {
   );
   if (!modelInfo) throw ApiError.notFound(`Table '${modelName}' not found`);
 
+  assertExplorerWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
   const cleanedData = sanitizeModelData(modelInfo, data);
   try {
@@ -616,6 +623,7 @@ async function updateModelRow(modelName, id, data) {
   );
   if (!modelInfo) throw ApiError.notFound(`Table '${modelName}' not found`);
 
+  assertExplorerWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
   const idField = modelInfo.fields.find((f) => f.isId)?.name || "id";
   const cleanedData = sanitizeModelData(modelInfo, data);
@@ -655,6 +663,7 @@ async function deleteModelRow(modelName, id) {
   );
   if (!modelInfo) throw ApiError.notFound(`Table '${modelName}' not found`);
 
+  assertExplorerWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
   const idField = modelInfo.fields.find((f) => f.isId)?.name || "id";
   try {

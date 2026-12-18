@@ -14,7 +14,7 @@ const getById = asyncHandler(async (req, res) => {
 });
 
 const create = asyncHandler(async (req, res) => {
-  const workout = await customWorkoutService.create(req.user.id, req.body);
+  const workout = await customWorkoutService.create(req.user, req.body);
   return ApiResponse.success(res, httpStatus.CREATED, "Custom workout created", workout);
 });
 

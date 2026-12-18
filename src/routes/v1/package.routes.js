@@ -24,6 +24,9 @@ const { ROLES } = require("../../constants/roles");
  *       200: { description: Packages retrieved }
  */
 router.get("/", authenticate, packageController.list);
+router.get("/membership", authenticate, packageController.currentMembership);
+router.get("/admin/memberships", authenticate, requireRole(ROLES.ADMIN), validate(schemas.listMemberships), packageController.listMemberships);
+router.post("/admin/trials", authenticate, requireRole(ROLES.ADMIN), validate(schemas.grantTrial), packageController.grantTrial);
 
 /**
  * @swagger
@@ -72,7 +75,7 @@ router.post("/:id/checkout", authenticate, validate(schemas.checkout), packageCo
  *     responses:
  *       200: { description: Package updated }
  *   delete:
- *     summary: "Admin: delete a package"
+ *     summary: "Admin: archive a package"
  *     tags: [Packages]
  *     parameters:
  *       - { in: path, name: id, required: true, schema: { type: string, format: uuid } }

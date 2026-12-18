@@ -198,6 +198,7 @@ model User {
   workoutPlansCreated      AssignedWorkoutPlan[]     @relation("AssignedWorkoutPlanCreator")
   workoutBundles           WorkoutBundleAssignment[]
   payments                 Payment[]
+  memberships              Membership[]
   googleCalendarConnection GoogleCalendarConnection?
   favoriteCoaches          FavoriteCoach[]
   supportTickets           SupportTicket[]
@@ -788,6 +789,8 @@ model Payment {
   purpose       PaymentPurpose @default(OTHER)
   referenceId   String?        @map("reference_id") // e.g. related appointmentId
   transactionId String?        @unique @map("transaction_id")
+  packageQuote  Json?          @map("package_quote")
+  membership    Membership?
   paidAt        DateTime?      @map("paid_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -1021,19 +1024,51 @@ model Package {
   id             String   @id @default(uuid())
   name           String
   tagline        String?
+  description    String?
   durationMonths Int      @map("duration_months")
+  durationDays   Int?     @map("duration_days")
   price          Decimal  @db.Decimal(10, 2) // total price for the whole duration
   originalPrice  Decimal  @map("original_price") @db.Decimal(10, 2) // struck-through MRP
   currency       String   @default("INR")
   features       String[]
   badge          String? // e.g. "BEST VALUE"
   isActive       Boolean  @default(true) @map("is_active")
+  archivedAt     DateTime? @map("archived_at")
+  trialDays      Int      @default(0) @map("trial_days")
+  access         Json     @default("{}")
+  memberships    Membership[]
   sortOrder      Int      @default(0) @map("sort_order")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@index([isActive, sortOrder])
   @@map("packages")
+  @@schema("public")
+}
+
+enum MembershipSource {
+  TRIAL
+  PAYMENT
+  @@schema("public")
+}
+
+model Membership {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  packageId  String           @map("package_id")
+  package    Package          @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  paymentId  String?          @unique @map("payment_id")
+  payment    Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  source     MembershipSource
+  startsAt   DateTime         @map("starts_at")
+  endsAt     DateTime         @map("ends_at")
+  revokedAt  DateTime?        @map("revoked_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  @@index([userId, endsAt])
+  @@index([endsAt])
+  @@map("memberships")
   @@schema("public")
 }
 

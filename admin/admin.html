@@ -302,6 +302,12 @@
           <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
           <span x-show="!sidebarCollapsed">Manage Coaches</span>
         </button>
+        <button @click="openMemberships()"
+          :class="[currentView === 'memberships' ? 'nav-item-active' : 'nav-item text-slate-400', sidebarCollapsed ? 'justify-center px-0' : 'px-3']"
+          class="w-full flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium" title="Memberships">
+          <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M4 6h16v12H4zM7 10h5m-5 4h10"/></svg>
+          <span x-show="!sidebarCollapsed">Memberships</span>
+        </button>
         <button @click="currentView = 'payments'"
           :class="[currentView === 'payments' ? 'nav-item-active' : 'nav-item text-slate-400', sidebarCollapsed ? 'justify-center px-0' : 'px-3']"
           class="w-full flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium" :title="sidebarCollapsed ? 'View Payments' : ''">
@@ -403,6 +409,7 @@
           <button @click="goUsers(); mobileNavOpen = false" :class="(currentView === 'users' || currentView === 'user-detail') ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Users</button>
           <button @click="currentView = 'coaches'; mobileNavOpen = false" :class="currentView === 'coaches' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Coaches</button>
           <button @click="currentView = 'audit-logs'; mobileNavOpen = false" :class="currentView === 'audit-logs' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Audit Logs</button>
+          <button @click="openMemberships(); mobileNavOpen = false" :class="currentView === 'memberships' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full px-3 py-2.5 text-left rounded-lg text-sm font-medium">Memberships</button>
           <button @click="currentView = 'payments'; mobileNavOpen = false" :class="currentView === 'payments' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Payments</button>
           <button @click="currentView = 'support'; fetchSupportTickets(); mobileNavOpen = false" :class="currentView === 'support' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Support Requests <span x-show="supportCounts.OPEN" class="ml-auto badge badge-orange" x-text="supportCounts.OPEN"></span></button>
           <button @click="currentView = 'coach-reports'; fetchCoachReports(); mobileNavOpen = false" :class="currentView === 'coach-reports' ? 'bg-primary/15 text-primary' : 'text-slate-400 hover:text-white hover:bg-white/5'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">Coach Reports <span x-show="reportCounts.OPEN" class="ml-auto badge badge-orange" x-text="reportCounts.OPEN"></span></button>
@@ -1679,6 +1686,116 @@
           </div>
         </div>
 
+        <template x-if="currentView === 'memberships'">
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-2xl font-bold">Memberships</h1>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" @click="openPackageEditor()" class="px-4 py-2 rounded-xl bg-primary text-dark font-bold text-sm">New package</button>
+                <button type="button" @click="currentView = 'payments'" class="px-4 py-2 rounded-xl border border-dark-border text-sm">View transactions</button>
+              </div>
+            </div>
+            <p x-show="membershipError" x-text="membershipError" role="alert" class="text-sm text-orange-300"></p>
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <template x-for="pkg in membershipPackages" :key="pkg.id">
+                <div class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-2">
+                  <div class="flex items-start justify-between gap-2"><h2 class="font-semibold" x-text="pkg.name"></h2>
+                    <span class="text-xs text-slate-400" x-text="pkg.archivedAt ? 'Archived' : pkg.isActive ? 'Active' : 'Inactive'"></span>
+                  </div>
+                  <p class="text-sm text-slate-400" x-text="formatCurrency(pkg.price, pkg.currency) + ' · ' + (pkg.durationDays ? pkg.durationDays + ' days' : pkg.durationMonths + ' months')"></p>
+                  <p x-show="pkg.description" class="text-sm text-slate-400" x-text="pkg.description"></p>
+                  <div x-show="!pkg.archivedAt" class="flex flex-wrap gap-3 text-sm">
+                    <button type="button" @click="openPackageEditor(pkg)" class="text-primary">Edit</button>
+                    <button type="button" @click="changePackageStatus(pkg, false)" :disabled="membershipSaving" class="text-slate-300" x-text="pkg.isActive ? 'Deactivate' : 'Activate'"></button>
+                    <button type="button" @click="changePackageStatus(pkg, true)" :disabled="membershipSaving" class="text-slate-300">Archive</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <form x-show="packageEditor" x-ref="packageForm" @submit.prevent="saveMembershipPackage()" class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-4">
+              <h2 class="font-bold" x-text="packageDraft.id ? 'Edit package' : 'New package'"></h2>
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" :class="'[&_input]:mt-1 [&_input]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-dark-border [&_input]:bg-dark [&_input]:p-2'">
+                <label class="text-sm">Name<input x-model="packageDraft.name" required maxlength="80"></label>
+                <label class="text-sm">Tagline<input x-model="packageDraft.tagline" maxlength="150"></label>
+                <label class="text-sm">Badge<input x-model="packageDraft.badge" maxlength="30"></label>
+                <label class="text-sm">Validity
+                  <select x-model="packageDraft.cycle" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                    <option value="1">Monthly</option><option value="3">Quarterly</option><option value="6">Half-yearly</option><option value="12">Yearly</option><option value="days">Custom days</option><option value="months">Custom months</option>
+                  </select>
+                </label>
+                <label x-show="packageDraft.cycle === 'days'" class="text-sm">Days<input type="number" x-model.number="packageDraft.days" min="1" max="1825" :required="packageDraft.cycle === 'days'"></label>
+                <label x-show="packageDraft.cycle === 'months'" class="text-sm">Months<input type="number" x-model.number="packageDraft.months" min="1" max="60" :required="packageDraft.cycle === 'months'"></label>
+                <label class="text-sm">Base price (₹)<input type="number" x-model.number="packageDraft.basePrice" required min="0.01" max="1000000" step="0.01"></label>
+                <label class="text-sm">Offer price (₹)<input type="number" x-model.number="packageDraft.offerPrice" min="0.01" max="1000000" step="0.01"></label>
+                <label class="text-sm">Display order<input type="number" x-model.number="packageDraft.sortOrder" min="0" max="1000"></label>
+                <label class="text-sm">Custom workout limit<input type="number" x-model.number="packageDraft.customWorkoutLimit" min="0" max="1000" placeholder="Unlimited"></label>
+              </div>
+              <label class="block text-sm">Description<textarea x-model="packageDraft.description" maxlength="1500" rows="2" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
+              <label class="block text-sm">Package highlights <span class="text-slate-400">(one per line)</span><textarea x-model="packageDraft.features" rows="3" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
+              <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <legend class="mb-2 font-semibold">Feature access</legend>
+                <label><input type="checkbox" x-model="packageDraft.chat"> Coach chat</label>
+                <label><input type="checkbox" x-model="packageDraft.workouts"> Workout tools</label>
+                <label><input type="checkbox" x-model="packageDraft.nutrition"> Nutrition calculations</label>
+                <label><input type="checkbox" x-model="packageDraft.coachBooking"> Coach booking</label>
+              </fieldset>
+              <div class="flex flex-wrap gap-5 text-sm">
+                <label><input type="checkbox" x-model="packageDraft.trial"> Allow admin-granted seven-day trial</label>
+                <label><input type="checkbox" x-model="packageDraft.isActive"> Show in catalog</label>
+              </div>
+              <div class="flex gap-3">
+                <button type="submit" :disabled="membershipSaving" class="px-4 py-2 rounded-xl bg-primary text-dark font-bold text-sm disabled:opacity-50">Save package</button>
+                <button type="button" @click="packageEditor = false" :disabled="membershipSaving" class="text-sm text-slate-400">Cancel</button>
+              </div>
+            </form>
+
+            <form @submit.prevent="grantMembershipTrial()" class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-3">
+              <h2 class="font-bold">Grant a seven-day trial</h2>
+              <div class="flex flex-wrap items-end gap-3">
+                <label class="flex-1 min-w-48 text-sm">Find an active client
+                  <input x-model="trialSearch" @input.debounce.300ms="searchTrialClients()" type="search" placeholder="Name or email" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                </label>
+                <label class="flex-1 min-w-48 text-sm">Client
+                  <select x-model="trialUserId" required class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                    <option value="">Select a client</option>
+                    <template x-for="client in trialClients" :key="client.id"><option :value="client.id" x-text="client.fullName + ' · ' + client.email"></option></template>
+                  </select>
+                </label>
+                <label class="flex-1 min-w-48 text-sm">Trial package
+                  <select x-model="trialPackageId" required class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                    <option value="">Select an eligible package</option>
+                    <template x-for="pkg in membershipPackages.filter(pkg => pkg.isActive && !pkg.archivedAt && pkg.trialDays === 7)" :key="pkg.id"><option :value="pkg.id" x-text="pkg.name"></option></template>
+                  </select>
+                </label>
+                <button type="submit" :disabled="membershipSaving || !trialUserId || !trialPackageId" class="px-4 py-2 rounded-xl bg-primary text-dark font-bold text-sm disabled:opacity-50">Grant trial</button>
+              </div>
+            </form>
+
+            <div class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="font-bold">Client memberships</h2>
+                <select x-model="membershipStatusFilter" @change="loadMembershipRows(1)" aria-label="Filter membership status" class="rounded-lg border border-dark-border bg-dark p-2 text-sm">
+                  <option value="">All statuses</option><option value="ACTIVE">Active</option><option value="EXPIRED">Expired</option><option value="SCHEDULED">Scheduled</option><option value="REVOKED">Revoked</option>
+                </select>
+              </div>
+              <p x-show="!membershipRows.length" class="text-sm text-slate-400">No memberships for this selection.</p>
+              <template x-for="item in membershipRows" :key="item.id">
+                <div class="flex flex-wrap justify-between gap-2 border-t border-dark-border pt-3 text-sm">
+                  <div><p class="font-semibold" x-text="item.user.fullName"></p><p class="text-slate-400" x-text="item.user.email"></p></div>
+                  <div><p x-text="item.package.name + ' · ' + item.source"></p><p class="text-slate-400" x-text="formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)"></p></div>
+                  <div><p x-text="item.status"></p><p x-show="item.transactionId" class="text-slate-400" x-text="item.transactionId"></p></div>
+                </div>
+              </template>
+              <div x-show="membershipPages > 1" class="flex gap-3 text-sm">
+                <button type="button" @click="loadMembershipRows(membershipPage - 1)" :disabled="membershipPage <= 1" class="text-primary disabled:opacity-40">Previous</button>
+                <span x-text="membershipPage + ' / ' + membershipPages"></span>
+                <button type="button" @click="loadMembershipRows(membershipPage + 1)" :disabled="membershipPage >= membershipPages" class="text-primary disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
         <!-- ===== PAYMENTS VIEW ===== -->
         <div x-show="currentView === 'payments'">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
@@ -1745,6 +1862,7 @@
                     <td data-label="Method" class="hidden md:table-cell px-4 py-3 text-slate-400 text-xs" x-text="p.method || '—'"></td>
                     <td data-label="Status" class="px-4 py-3">
                       <span class="px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap" :class="paymentStatusBadgeClass(p.status)" x-text="p.status"></span>
+                      <p x-show="p.transactionId" class="mt-1 text-xs text-slate-400" x-text="p.transactionId"></p>
                     </td>
                     <td data-label="When" class="hidden md:table-cell px-4 py-3 text-slate-400 whitespace-nowrap" x-text="formatDateTime(p.createdAt)"></td>
                   </tr>
@@ -2709,6 +2827,19 @@
 
         // ---- Payments view state ----
         paymentsFilters: { status: "ALL", search: "", searchColumn: "ALL", page: 1 },
+        membershipPackages: [],
+        membershipRows: [],
+        membershipPage: 1,
+        membershipPages: 1,
+        membershipStatusFilter: "",
+        membershipError: "",
+        membershipSaving: false,
+        packageEditor: false,
+        packageDraft: {},
+        trialSearch: "",
+        trialClients: [],
+        trialUserId: "",
+        trialPackageId: "",
 
         // ---- Support / coach reports / integrations ----
         supportTickets: [],
@@ -3846,6 +3977,133 @@
           return _adminRefreshPromise;
         },
 
+        async openMemberships() {
+          this.currentView = "memberships";
+          this.membershipError = "";
+          await Promise.all([this.loadMembershipPackages(), this.loadMembershipRows(1)]);
+        },
+
+        async loadMembershipPackages() {
+          try {
+            this.membershipPackages = await this.apiRequest("GET", "/api/v1/packages/admin/all");
+          } catch (error) {
+            this.membershipError = error.message;
+          }
+        },
+
+        async loadMembershipRows(page) {
+          const status = this.membershipStatusFilter;
+          try {
+            const { data, meta } = await this.apiRequestWithMeta("GET", `/api/v1/packages/admin/memberships?page=${page}${status ? "&status=" + status : ""}`);
+            if (status !== this.membershipStatusFilter) return;
+            this.membershipRows = data;
+            this.membershipPage = meta.page;
+            this.membershipPages = meta.totalPages;
+          } catch (error) {
+            this.membershipError = error.message;
+          }
+        },
+
+        openPackageEditor(pkg = null) {
+          const months = pkg?.durationMonths ?? 1;
+          this.packageDraft = {
+            id: pkg?.id, name: pkg?.name ?? "", tagline: pkg?.tagline ?? "", description: pkg?.description ?? "",
+            badge: pkg?.badge ?? "", cycle: pkg?.durationDays ? "days" : [1, 3, 6, 12].includes(months) ? String(months) : "months",
+            days: pkg?.durationDays ?? "", months,
+            basePrice: pkg?.originalPrice ?? "", offerPrice: pkg && pkg.price < pkg.originalPrice ? pkg.price : "",
+            sortOrder: pkg?.sortOrder ?? 0, trial: pkg?.trialDays === 7, isActive: pkg?.isActive ?? true,
+            features: (pkg?.features ?? []).join("\n"), chat: pkg?.access?.chat !== false,
+            workouts: pkg?.access?.workouts !== false, nutrition: pkg?.access?.nutrition !== false,
+            coachBooking: pkg?.access?.coachBooking !== false, customWorkoutLimit: pkg?.access?.customWorkoutLimit ?? ""
+          };
+          this.packageEditor = true;
+          this.membershipError = "";
+          this.$nextTick(() => this.$refs.packageForm?.scrollIntoView({ block: "nearest" }));
+        },
+
+        async saveMembershipPackage() {
+          const draft = this.packageDraft;
+          const basePrice = Number(draft.basePrice);
+          const offerPrice = draft.offerPrice === "" ? basePrice : Number(draft.offerPrice);
+          const customDays = draft.cycle === "days" ? Number(draft.days) : null;
+          const months = customDays ? Math.ceil(customDays / 30.44)
+            : draft.cycle === "months" ? Number(draft.months) : Number(draft.cycle);
+          if (offerPrice > basePrice) {
+            this.membershipError = "Offer price must be at or below the base price.";
+            return;
+          }
+          const payload = {
+            name: draft.name, tagline: draft.tagline.trim() || null, badge: draft.badge.trim() || null,
+            description: draft.description.trim() || null, durationMonths: months, durationDays: customDays,
+            price: offerPrice, originalPrice: basePrice, isActive: draft.isActive, trialDays: draft.trial ? 7 : 0,
+            sortOrder: Number(draft.sortOrder), features: draft.features.split("\n").map((line) => line.trim()).filter(Boolean),
+            access: {
+              chat: draft.chat, workouts: draft.workouts, nutrition: draft.nutrition, coachBooking: draft.coachBooking,
+              customWorkoutLimit: draft.customWorkoutLimit === "" ? null : Number(draft.customWorkoutLimit)
+            }
+          };
+          this.membershipSaving = true;
+          this.membershipError = "";
+          try {
+            await this.apiRequest(draft.id ? "PUT" : "POST", `/api/v1/packages${draft.id ? "/" + draft.id : ""}`, payload);
+            this.packageEditor = false;
+            await this.loadMembershipPackages();
+            this.showToast("Package saved.");
+          } catch (error) {
+            this.membershipError = error.message;
+          } finally {
+            this.membershipSaving = false;
+          }
+        },
+
+        async changePackageStatus(pkg, archive) {
+          if (archive && !window.confirm(`Archive "${pkg.name}"? Current memberships will keep their access.`)) return;
+          this.membershipSaving = true;
+          this.membershipError = "";
+          try {
+            await this.apiRequest(archive ? "DELETE" : "PUT", `/api/v1/packages/${pkg.id}`, archive ? null : { isActive: !pkg.isActive });
+            if (this.packageDraft.id === pkg.id) this.packageEditor = false;
+            await this.loadMembershipPackages();
+          } catch (error) {
+            this.membershipError = error.message;
+          } finally {
+            this.membershipSaving = false;
+          }
+        },
+
+        async searchTrialClients() {
+          const search = this.trialSearch.trim();
+          this.trialUserId = "";
+          this.trialClients = [];
+          if (!search) return;
+          try {
+            const clients = await this.apiRequest("GET", `/api/v1/workout-assignments/search-users?search=${encodeURIComponent(search)}`);
+            if (this.trialSearch.trim() === search) this.trialClients = clients.filter((user) => user.role === "USER");
+          } catch (error) {
+            this.membershipError = error.message;
+          }
+        },
+
+        async grantMembershipTrial() {
+          const client = this.trialClients.find(({ id }) => id === this.trialUserId);
+          if (!client || !this.trialPackageId || !window.confirm(`Grant a seven-day trial to ${client.fullName}?`)) return;
+          this.membershipSaving = true;
+          this.membershipError = "";
+          try {
+            await this.apiRequest("POST", "/api/v1/packages/admin/trials", { userId: client.id, packageId: this.trialPackageId });
+            this.trialSearch = "";
+            this.trialClients = [];
+            this.trialUserId = "";
+            this.membershipStatusFilter = "";
+            await this.loadMembershipRows(1);
+            this.showToast("Trial granted.");
+          } catch (error) {
+            this.membershipError = error.message;
+          } finally {
+            this.membershipSaving = false;
+          }
+        },
+
         // Like apiRequest but also returns the response's `meta` (pagination + counts).
         apiRequestWithMeta(method, path, body = null, retried = false) {
           const headers = { "Content-Type": "application/json" };
@@ -3883,7 +4141,7 @@
             };
             return featurePages[String(this.activeTableName || "").toLowerCase()] || "Database";
           }
-          return { users: "Users", "user-detail": "User Detail", coaches: "Coaches", "audit-logs": "Audit Logs", payments: "Payments", support: "Support Requests", "coach-reports": "Coach Reports" }[this.currentView] || "";
+          return { users: "Users", "user-detail": "User Detail", coaches: "Coaches", "audit-logs": "Audit Logs", payments: "Payments", memberships: "Memberships", support: "Support Requests", "coach-reports": "Coach Reports" }[this.currentView] || "";
         },
 
         refreshAdminData() {

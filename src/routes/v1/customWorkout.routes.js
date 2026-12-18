@@ -3,6 +3,8 @@ const customWorkoutController = require("../../controllers/customWorkout.control
 const { authenticate } = require("../../middlewares/auth.middleware");
 const validate = require("../../middlewares/validate.middleware");
 const schemas = require("../../validators/customWorkout.validator");
+const { requireMembershipFeature } = require("../../middlewares/membership.middleware");
+const workoutAccess = requireMembershipFeature("workouts");
 
 /**
  * @swagger
@@ -69,11 +71,12 @@ router.get("/:id", authenticate, validate(schemas.idParam), customWorkoutControl
 router.put(
   "/:id",
   authenticate,
+  workoutAccess,
   validate(schemas.updateCustomWorkout),
   customWorkoutController.update
 );
 
-router.post("/:id/complete", authenticate, validate(schemas.idParam), customWorkoutController.complete);
+router.post("/:id/complete", authenticate, workoutAccess, validate(schemas.idParam), customWorkoutController.complete);
 
 /**
  * @swagger

@@ -1,4 +1,5 @@
 const chatRepository = require("../repositories/chat.repository");
+const membershipService = require("./membership.service");
 const coachRepository = require("../repositories/coach.repository");
 const userRepository = require("../repositories/user.repository");
 const storage = require("../utils/storage");
@@ -71,6 +72,7 @@ async function eligibleClientIdsForCoach(coachId) {
 }
 
 async function getOrCreateRoom(requester, otherPartyId, { coachId: chosenCoachId } = {}) {
+  await membershipService.assertFeature(requester, "chat");
   let userId;
   let coachId;
   let otherUser;
@@ -109,6 +111,7 @@ async function getOrCreateRoom(requester, otherPartyId, { coachId: chosenCoachId
 }
 
 async function listMyRooms(currentUser, { all = false } = {}) {
+  await membershipService.assertFeature(currentUser, "chat");
   if (currentUser.role === "COACH") {
     const coach = await coachRepository.findByUserId(currentUser.id);
     if (!coach) return [];
@@ -147,6 +150,7 @@ async function assertParticipant(roomId, currentUser) {
   if (!isUserSide && !isCoachSide) {
     throw ApiError.forbidden("You are not a participant in this chat room");
   }
+  await membershipService.assertFeature(currentUser, "chat");
   let canSend = false;
   if (isUserSide && currentUser.role === "USER") {
     const user = await userRepository.findById(currentUser.id);
