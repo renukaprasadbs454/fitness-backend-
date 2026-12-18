@@ -2,7 +2,6 @@ const packageRepository = require("../repositories/package.repository");
 const adminRepository = require("../repositories/admin.repository");
 const ApiError = require("../utils/ApiError");
 const prisma = require("../database/prismaClient");
-const { isDeepStrictEqual } = require("node:util");
 
 function toDto(pkg) {
   const price = Number(pkg.price);
@@ -35,43 +34,6 @@ async function listActive() {
 
 async function listAll() {
   return (await packageRepository.listAll()).map(toDto);
-}
-
-/**
- * Records a purchase attempt. No payment gateway is wired up yet, so the
- * Payment row stays PENDING — marking it SUCCESS here would put money that
- * never moved into the admin revenue totals. The amount always comes from the
- * database, never from the client.
- */
-async function checkout(userId, packageId, method) {
-  return prisma.$transaction(async (db) => {
-    await db.$queryRaw`SELECT id FROM public.users WHERE id = ${userId} FOR UPDATE`;
-    const pkg = await packageRepository.findById(packageId, db);
-    if (!pkg || !pkg.isActive || pkg.archivedAt) throw ApiError.notFound("Package not found");
-
-    const { archivedAt, ...packageQuote } = toDto(pkg);
-    const since = new Date(Date.now() - 30 * 60 * 1000);
-    const open = await packageRepository.findRecentPendingPayment(userId, pkg.id, method, since, db);
-    const matches = open && isDeepStrictEqual(open.packageQuote, packageQuote);
-    const payment = matches ? open : await packageRepository.createPayment({
-      userId,
-      amount: pkg.price,
-      currency: pkg.currency,
-      status: "PENDING",
-      method,
-      purpose: "SUBSCRIPTION",
-      referenceId: pkg.id,
-      packageQuote
-    }, db);
-    return {
-      paymentId: payment.id,
-      status: payment.status,
-      amount: Number(payment.amount),
-      currency: payment.currency,
-      method: payment.method,
-      package: { ...packageQuote, archivedAt }
-    };
-  });
 }
 
 function validatePricing(pkg) {
@@ -111,4 +73,4 @@ async function remove(adminId, id) {
   }, { isolationLevel: "Serializable" });
 }
 
-module.exports = { listActive, listAll, checkout, create, update, remove };
+module.exports = { listActive, listAll, create, update, remove };

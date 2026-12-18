@@ -588,8 +588,17 @@ function sanitizeModelData(modelInfo, data) {
 }
 
 function assertExplorerWritable(modelInfo) {
-  if (["Package", "Membership"].includes(modelInfo.name)) {
-    throw ApiError.forbidden("Manage packages and membership grants from the Memberships page");
+  if (["Package", "Membership", "PromoCode", "SessionPack", "SessionCredit", "ConsultationClaim"].includes(modelInfo.name)) {
+    throw ApiError.forbidden("Use Memberships and Commerce to manage plans, prices and grants");
+  }
+}
+
+function assertCommerceRowWritable(modelInfo, row) {
+  if (modelInfo.name === "Appointment" && row?.bookingKind && row.bookingKind !== "STANDARD") {
+    throw ApiError.forbidden("Manage consultation and credit bookings from Appointments");
+  }
+  if (modelInfo.name === "Payment" && (row?.checkoutKey || row?.providerLinkId || row?.promoId || row?.purpose === "SESSION_PACK")) {
+    throw ApiError.forbidden("Razorpay transaction records are managed through checkout and refunds");
   }
 }
 
@@ -606,6 +615,7 @@ async function createModelRow(modelName, data) {
   assertExplorerWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
   const cleanedData = sanitizeModelData(modelInfo, data);
+  assertCommerceRowWritable(modelInfo, cleanedData);
   try {
     return await delegate.create({ data: cleanedData });
   } catch (error) {
@@ -627,6 +637,10 @@ async function updateModelRow(modelName, id, data) {
   const delegate = prisma[modelInfo.delegateName];
   const idField = modelInfo.fields.find((f) => f.isId)?.name || "id";
   const cleanedData = sanitizeModelData(modelInfo, data);
+  assertCommerceRowWritable(modelInfo, cleanedData);
+  if (["Appointment", "Payment"].includes(modelInfo.name)) {
+    assertCommerceRowWritable(modelInfo, await delegate.findUnique({ where: { [idField]: id } }));
+  }
   try {
     return await delegate.update({ where: { [idField]: id }, data: cleanedData });
   } catch (error) {
@@ -666,6 +680,9 @@ async function deleteModelRow(modelName, id) {
   assertExplorerWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
   const idField = modelInfo.fields.find((f) => f.isId)?.name || "id";
+  if (["Appointment", "Payment"].includes(modelInfo.name)) {
+    assertCommerceRowWritable(modelInfo, await delegate.findUnique({ where: { [idField]: id } }));
+  }
   try {
     return await delegate.delete({ where: { [idField]: id } });
   } catch (error) {

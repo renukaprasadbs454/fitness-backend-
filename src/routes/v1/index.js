@@ -22,6 +22,7 @@ const aiCoachRoutes = require("./aiCoach.routes");
 const contentRoutes = require("./content.routes");
 const analyticsRoutes = require("./analytics.routes");
 const packageRoutes = require("./package.routes");
+const commerceRoutes = require("./commerce.routes");
 const favoriteRoutes = require("./favorite.routes");
 const coachReportRoutes = require("./coachReport.routes");
 const supportRoutes = require("./support.routes");
@@ -51,6 +52,7 @@ router.use("/chat", chatRoutes);
 router.use("/chat", aiCoachRoutes); // adds POST /chat/coach-reply (Gemini AI coach) alongside real chat under /chat
 router.use("/content", contentRoutes);
 router.use("/packages", packageRoutes);
+router.use("/commerce", commerceRoutes);
 router.use("/favorites", favoriteRoutes);
 router.use("/coach-reports", coachReportRoutes);
 router.use("/support", supportRoutes);

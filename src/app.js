@@ -95,7 +95,12 @@ app.use(
   })
 );
 app.use(compression());
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({
+  limit: "1mb",
+  verify(req, res, buffer) {
+    if (req.path === `/api/${env.apiVersion}/commerce/razorpay/webhook`) req.rawBody = buffer;
+  }
+}));
 app.use(express.urlencoded({ extended: true }));
 
 // ── Logging ──────────────────────────────────────────────

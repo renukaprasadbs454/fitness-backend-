@@ -28,6 +28,17 @@ const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: parseInt(process.env.PORT || "4000", 10),
   apiVersion: process.env.API_VERSION || "v1",
+  razorpay: {
+    keyId: process.env.RAZORPAY_KEY_ID?.trim(),
+    keySecret: process.env.RAZORPAY_KEY_SECRET?.trim(),
+    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET?.trim()
+  },
+  consultation: {
+    verifyServiceSid: process.env.TWILIO_VERIFY_SERVICE_SID?.trim(),
+    apiKeySid: process.env.TWILIO_API_KEY_SID?.trim(),
+    apiSecret: process.env.TWILIO_API_KEY_SECRET?.trim(),
+    phoneHashSecret: process.env.CONSULTATION_PHONE_HASH_SECRET?.trim()
+  },
 
   databaseUrl: required("DATABASE_URL"),
 

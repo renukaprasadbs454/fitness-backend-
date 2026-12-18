@@ -5,6 +5,7 @@ const { runAppointmentReminderSweep } = require("./appointmentReminder.job");
 const { runWorkoutReminderSweep } = require("./workoutReminder.job");
 const { runScheduledWorkoutReminderSweep } = require("./scheduledWorkoutReminder.job");
 const { runCleanupSweep } = require("./cleanup.job");
+const { reconcileExpired } = require("../services/checkout.service");
 
 let tasks = [];
 
@@ -53,7 +54,11 @@ function startCronJobs() {
     { timezone: "Asia/Kolkata" }
   );
 
-  tasks = [appointmentTask, workoutTask, scheduledWorkoutTask, cleanupTask];
+  const checkoutTask = cron.schedule("*/5 * * * *", () => reconcileExpired().catch((error) => {
+    logger.warn(`[cron] Checkout reconciliation failed: ${error.message}`);
+  }), { noOverlap: true });
+
+  tasks = [appointmentTask, workoutTask, scheduledWorkoutTask, cleanupTask, checkoutTask];
 }
 
 function stopCronJobs() {

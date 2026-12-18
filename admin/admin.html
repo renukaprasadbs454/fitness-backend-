@@ -1692,6 +1692,7 @@
               <h1 class="text-2xl font-bold">Memberships</h1>
               <div class="flex flex-wrap gap-2">
                 <button type="button" @click="openPackageEditor()" class="px-4 py-2 rounded-xl bg-primary text-dark font-bold text-sm">New package</button>
+                <button type="button" @click="openCommerce()" class="px-4 py-2 rounded-xl border border-dark-border text-sm">Promo codes and session packs</button>
                 <button type="button" @click="currentView = 'payments'" class="px-4 py-2 rounded-xl border border-dark-border text-sm">View transactions</button>
               </div>
             </div>
@@ -1796,6 +1797,75 @@
           </div>
         </template>
 
+        <template x-if="currentView === 'commerce'">
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h1 class="text-2xl font-bold">Promo codes and session packs</h1>
+              <button type="button" @click="openMemberships()" class="text-sm text-primary">Back to memberships</button>
+            </div>
+            <p x-show="commerceError" x-text="commerceError" role="alert" class="text-sm text-orange-300"></p>
+            <section class="rounded-2xl border border-dark-border bg-dark-card p-4">
+              <h2 class="mb-3 font-bold">Extra coaching sessions</h2>
+              <div class="grid gap-3 md:grid-cols-3">
+                <template x-for="pack in commercePacks" :key="pack.size">
+                  <form @submit.prevent="saveSessionPack(pack)" class="space-y-2 rounded-xl border border-dark-border p-3">
+                    <p class="font-semibold" x-text="pack.size + ' sessions'"></p>
+                    <label class="block text-sm">Price (₹)
+                      <input type="number" x-model.number="pack.price" min="1" max="1000000" step="0.01" required class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                    </label>
+                    <label class="block text-sm"><input type="checkbox" x-model="pack.isActive"> Available for purchase</label>
+                    <button type="submit" :disabled="commerceSaving" class="rounded-lg bg-primary/15 px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">Save pack</button>
+                  </form>
+                </template>
+              </div>
+            </section>
+            <section class="space-y-3 rounded-2xl border border-dark-border bg-dark-card p-4">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-bold">Promo codes</h2>
+                <button type="button" @click="openPromoEditor()" class="text-sm font-semibold text-primary">New code</button>
+              </div>
+              <p x-show="!commercePromos.length" class="text-sm text-slate-400">No promo codes yet.</p>
+              <template x-for="promo in commercePromos" :key="promo.id">
+                <div class="flex flex-wrap justify-between gap-3 border-t border-dark-border pt-3 text-sm">
+                  <div>
+                    <p class="font-semibold" x-text="promo.code + ' · ' + (promo.kind === 'PERCENT' ? promo.value + '%' : formatCurrency(promo.value / 100, 'INR'))"></p>
+                    <p class="text-slate-400" x-text="promo.isActive ? 'Enabled' : 'Disabled'"></p>
+                  </div>
+                  <button type="button" @click="openPromoEditor(promo)" class="font-semibold text-primary">Edit</button>
+                </div>
+              </template>
+              <form x-show="promoEditor" @submit.prevent="savePromoCode()" class="space-y-4 border-t border-dark-border pt-4">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_input]:mt-1 [&_input]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-dark-border [&_input]:bg-dark [&_input]:p-2">
+                  <label class="text-sm">Code<input x-model="promoDraft.code" required minlength="3" maxlength="24" autocomplete="off"></label>
+                  <label class="text-sm">Discount type
+                    <select x-model="promoDraft.kind" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                      <option value="PERCENT">Percentage</option><option value="FIXED">Fixed amount</option>
+                    </select>
+                  </label>
+                  <label class="text-sm"><span x-text="promoDraft.kind === 'PERCENT' ? 'Percentage' : 'Discount (₹)'"></span>
+                    <input type="number" x-model.number="promoDraft.value" :min="promoDraft.kind === 'PERCENT' ? 1 : 0.01"
+                      :max="promoDraft.kind === 'PERCENT' ? 99 : 1000000" :step="promoDraft.kind === 'PERCENT' ? 1 : 0.01" required>
+                  </label>
+                  <label class="text-sm">Eligible purchases
+                    <select x-model="promoDraft.scope" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                      <option value="SUBSCRIPTION">Memberships</option><option value="SESSION_PACK">Session packs</option><option value="BOTH">Both</option>
+                    </select>
+                  </label>
+                  <label class="text-sm">Starts<input type="datetime-local" x-model="promoDraft.startsAt"></label>
+                  <label class="text-sm">Ends<input type="datetime-local" x-model="promoDraft.expiresAt"></label>
+                  <label class="text-sm">Maximum redemptions<input type="number" x-model.number="promoDraft.maxUses" min="1" max="1000000" placeholder="Unlimited"></label>
+                  <label class="text-sm">Redemptions per client<input type="number" x-model.number="promoDraft.perUserLimit" min="1" max="1000" placeholder="Unlimited"></label>
+                </div>
+                <label class="block text-sm"><input type="checkbox" x-model="promoDraft.isActive"> Enabled</label>
+                <div class="flex gap-3">
+                  <button type="submit" :disabled="commerceSaving" class="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-dark disabled:opacity-50">Save code</button>
+                  <button type="button" @click="promoEditor = false" :disabled="commerceSaving" class="text-sm text-slate-400">Cancel</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </template>
+
         <!-- ===== PAYMENTS VIEW ===== -->
         <div x-show="currentView === 'payments'">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
@@ -1859,10 +1929,11 @@
                     </td>
                     <td data-label="Amount" class="px-4 py-3 font-mono text-slate-300 whitespace-nowrap" x-text="formatCurrency(p.amount, p.currency)"></td>
                     <td data-label="Purpose" class="hidden sm:table-cell px-4 py-3 text-slate-400 text-xs" x-text="(p.purpose || '').replace(/_/g, ' ')"></td>
-                    <td data-label="Method" class="hidden md:table-cell px-4 py-3 text-slate-400 text-xs" x-text="p.method || '—'"></td>
+                    <td data-label="Method" class="hidden md:table-cell px-4 py-3 text-slate-400 text-xs" x-text="p.method || p.providerMethod || '—'"></td>
                     <td data-label="Status" class="px-4 py-3">
                       <span class="px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap" :class="paymentStatusBadgeClass(p.status)" x-text="p.status"></span>
                       <p x-show="p.transactionId" class="mt-1 text-xs text-slate-400" x-text="p.transactionId"></p>
+                      <p x-show="Number(p.amountRefunded) > 0" class="mt-1 text-xs text-slate-400" x-text="'Refunded ' + formatCurrency(p.amountRefunded, p.currency)"></p>
                     </td>
                     <td data-label="When" class="hidden md:table-cell px-4 py-3 text-slate-400 whitespace-nowrap" x-text="formatDateTime(p.createdAt)"></td>
                   </tr>
@@ -2840,6 +2911,12 @@
         trialClients: [],
         trialUserId: "",
         trialPackageId: "",
+        commercePacks: [],
+        commercePromos: [],
+        commerceSaving: false,
+        commerceError: "",
+        promoEditor: false,
+        promoDraft: {},
 
         // ---- Support / coach reports / integrations ----
         supportTickets: [],
@@ -3983,6 +4060,78 @@
           await Promise.all([this.loadMembershipPackages(), this.loadMembershipRows(1)]);
         },
 
+        async openCommerce() {
+          this.currentView = "commerce";
+          this.commerceError = "";
+          try {
+            const { packs, promos } = await this.apiRequest("GET", "/api/v1/commerce/admin");
+            this.commercePacks = [12, 24, 36].map((size) => {
+              const existing = packs.find((pack) => pack.size === size);
+              return { size, price: existing ? existing.amountPaise / 100 : "", isActive: existing?.isActive ?? false };
+            });
+            this.commercePromos = promos;
+          } catch (error) {
+            this.commerceError = error.message;
+          }
+        },
+
+        async saveSessionPack(pack) {
+          this.commerceSaving = true;
+          this.commerceError = "";
+          try {
+            await this.apiRequest("PUT", `/api/v1/commerce/admin/packs/${pack.size}`, {
+              amountPaise: Math.round(Number(pack.price) * 100), isActive: pack.isActive
+            });
+            this.showToast("Session pack saved.");
+          } catch (error) {
+            this.commerceError = error.message;
+          } finally {
+            this.commerceSaving = false;
+          }
+        },
+
+        openPromoEditor(promo = null) {
+          const local = (value) => {
+            if (!value) return "";
+            const date = new Date(value);
+            date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+            return date.toISOString().slice(0, 16);
+          };
+          this.promoDraft = {
+            id: promo?.id, code: promo?.code ?? "", kind: promo?.kind ?? "PERCENT",
+            value: promo?.kind === "FIXED" ? promo.value / 100 : promo?.value ?? "",
+            scope: promo?.appliesTo?.length > 1 ? "BOTH" : promo?.appliesTo?.[0] ?? "SUBSCRIPTION",
+            startsAt: local(promo?.startsAt), expiresAt: local(promo?.expiresAt),
+            maxUses: promo?.maxUses ?? "", perUserLimit: promo?.perUserLimit ?? "", isActive: promo?.isActive ?? true
+          };
+          this.commerceError = "";
+          this.promoEditor = true;
+        },
+
+        async savePromoCode() {
+          const promo = this.promoDraft;
+          this.commerceSaving = true;
+          this.commerceError = "";
+          try {
+            const url = "/api/v1/commerce/admin/promos" + (promo.id ? "/" + promo.id : "");
+            await this.apiRequest(promo.id ? "PUT" : "POST", url, {
+              code: promo.code, kind: promo.kind, value: promo.kind === "FIXED" ? Math.round(Number(promo.value) * 100) : Number(promo.value),
+              appliesTo: promo.scope === "BOTH" ? ["SUBSCRIPTION", "SESSION_PACK"] : [promo.scope],
+              startsAt: promo.startsAt ? new Date(promo.startsAt).toISOString() : null,
+              expiresAt: promo.expiresAt ? new Date(promo.expiresAt).toISOString() : null,
+              maxUses: promo.maxUses === "" ? null : Number(promo.maxUses),
+              perUserLimit: promo.perUserLimit === "" ? null : Number(promo.perUserLimit), isActive: promo.isActive
+            });
+            this.promoEditor = false;
+            await this.openCommerce();
+            this.showToast("Promo code saved.");
+          } catch (error) {
+            this.commerceError = error.message;
+          } finally {
+            this.commerceSaving = false;
+          }
+        },
+
         async loadMembershipPackages() {
           try {
             this.membershipPackages = await this.apiRequest("GET", "/api/v1/packages/admin/all");
@@ -4294,7 +4443,7 @@
               user: `${p.user?.fullName || ""} ${p.user?.email || ""}`,
               amount: `${p.amount ?? ""} ${p.currency || "INR"} ${this.formatCurrency(p.amount, p.currency)}`,
               purpose: p.purpose,
-              method: p.method,
+              method: p.method ?? p.providerMethod,
               status: p.status,
               when: p.createdAt
             }, f.searchColumn, search);

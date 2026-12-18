@@ -32,13 +32,13 @@ router.post("/admin/trials", authenticate, requireRole(ROLES.ADMIN), validate(sc
  * @swagger
  * /packages/{id}/checkout:
  *   post:
- *     summary: Place an order for a package (records a PENDING payment)
+ *     summary: Retired checkout endpoint
  *     tags: [Packages]
  *     security: [{ bearerAuth: [] }]
  *     responses:
- *       201: { description: Order placed }
+ *       410: { description: Use the Razorpay checkout endpoint under commerce }
  */
-router.post("/:id/checkout", authenticate, validate(schemas.checkout), packageController.checkout);
+router.post("/:id/checkout", authenticate, validate(schemas.idParam), packageController.checkout);
 
 // ── Admin management ─────────────────────────────────────
 

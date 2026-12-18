@@ -1,4 +1,5 @@
 const prisma = require("../database/prismaClient");
+const ApiError = require("../utils/ApiError");
 
 const includeShape = {
   // Emails are needed to invite both people to a generated Google Meet event.
@@ -7,7 +8,7 @@ const includeShape = {
 };
 
 const appointmentRepository = {
-  create: (data) => prisma.appointment.create({ data, include: includeShape }),
+  create: (data, db = prisma) => db.appointment.create({ data, include: includeShape }),
 
   findById: (id) => prisma.appointment.findUnique({ where: { id }, include: includeShape }),
 
@@ -35,8 +36,8 @@ const appointmentRepository = {
       take
     }),
 
-  overlappingForCoach: (coachId, startsAt, endsAt) =>
-    prisma.appointment.findMany({
+  overlappingForCoach: (coachId, startsAt, endsAt, db = prisma) =>
+    db.appointment.findMany({
       where: {
         coachId,
         status: { in: ["PENDING", "CONFIRMED"] },
@@ -74,11 +75,24 @@ const appointmentRepository = {
     return counts;
   },
 
-  updateStatus: (id, status) =>
-    prisma.appointment.update({ where: { id }, data: { status }, include: includeShape }),
+  updateStatus: (id, status) => prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT id FROM public.appointments WHERE id = ${id} FOR UPDATE`;
+    const current = await db.appointment.findUniqueOrThrow({ where: { id } });
+    if (current.bookingKind !== "STANDARD" && current.status === "CANCELLED" && status !== "CANCELLED") {
+      throw ApiError.conflict("A cancelled consultation or credit booking cannot be reopened.");
+    }
+    if (current.bookingKind === "SESSION_CREDIT" && current.status === "COMPLETED" && status !== "COMPLETED") {
+      throw ApiError.conflict("A completed credit booking cannot be changed.");
+    }
+    const appointment = await db.appointment.update({ where: { id }, data: { status }, include: includeShape });
+    if (status === "CANCELLED" && current.bookingKind === "SESSION_CREDIT") {
+      await db.sessionCredit.updateMany({ where: { appointmentId: id }, data: { appointmentId: null, usedAt: null } });
+    }
+    return appointment;
+  }),
 
-  updateSchedule: (id, { scheduledAt, durationMinutes, resetReminder = false }) =>
-    prisma.appointment.update({
+  updateSchedule: (id, { scheduledAt, durationMinutes, resetReminder = false }, db = prisma) =>
+    db.appointment.update({
       where: { id },
       data: {
         scheduledAt,

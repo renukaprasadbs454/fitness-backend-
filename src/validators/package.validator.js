@@ -32,11 +32,6 @@ const packageBody = z.object({
 const createPackage = { body: packageBody };
 const updatePackage = { params: idParam.params, body: packageBody.partial() };
 
-const checkout = {
-  params: idParam.params,
-  body: z.object({ method: z.enum(["CARD", "UPI", "NETBANKING", "WALLET"]) })
-};
-
 const grantTrial = { body: z.object({ userId: z.string().uuid(), packageId: z.string().uuid() }) };
 const listMemberships = { query: z.object({
   page: z.coerce.number().int().min(1).max(10000).optional(),
@@ -44,4 +39,4 @@ const listMemberships = { query: z.object({
   status: z.enum(["ACTIVE", "EXPIRED", "REVOKED", "SCHEDULED"]).optional()
 }) };
 
-module.exports = { idParam, createPackage, updatePackage, checkout, grantTrial, listMemberships };
+module.exports = { idParam, createPackage, updatePackage, grantTrial, listMemberships };

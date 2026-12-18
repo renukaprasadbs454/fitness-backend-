@@ -199,6 +199,7 @@ model User {
   workoutBundles           WorkoutBundleAssignment[]
   payments                 Payment[]
   memberships              Membership[]
+  sessionCredits           SessionCredit[]
   googleCalendarConnection GoogleCalendarConnection?
   favoriteCoaches          FavoriteCoach[]
   supportTickets           SupportTicket[]
@@ -733,6 +734,9 @@ model Appointment {
   durationMinutes Int               @default(45) @map("duration_minutes")
   status          AppointmentStatus @default(PENDING)
   notes           String?
+  bookingKind     BookingKind       @default(STANDARD) @map("booking_kind")
+  consultation    ConsultationClaim?
+  sessionCredit   SessionCredit?
   reminderSentAt  DateTime?         @map("reminder_sent_at")
   // Video-call link for the session. Either pasted by the coach/admin (MANUAL)
   // or generated through the platform's connected Google account (GOOGLE_MEET),
@@ -746,6 +750,23 @@ model Appointment {
   @@index([coachId, scheduledAt])
   @@index([userId, scheduledAt])
   @@map("appointments")
+  @@schema("public")
+}
+
+enum BookingKind {
+  STANDARD
+  CONSULTATION
+  SESSION_CREDIT
+  @@schema("public")
+}
+
+model ConsultationClaim {
+  phoneHash     String       @id @map("phone_hash")
+  appointmentId String?      @unique @map("appointment_id")
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  @@map("consultation_claims")
   @@schema("public")
 }
 
@@ -773,6 +794,7 @@ enum PaymentMethod {
 enum PaymentPurpose {
   COACH_SESSION
   SUBSCRIPTION
+  SESSION_PACK
   CUSTOM_WORKOUT_PLAN
   OTHER
   @@schema("public")
@@ -790,14 +812,76 @@ model Payment {
   referenceId   String?        @map("reference_id") // e.g. related appointmentId
   transactionId String?        @unique @map("transaction_id")
   packageQuote  Json?          @map("package_quote")
+  checkoutKey   String?        @map("checkout_key")
+  providerLinkId String?       @unique @map("provider_link_id")
+  providerMethod String?       @map("provider_method")
+  checkoutUrl   String?        @map("checkout_url")
+  expiresAt     DateTime?      @map("expires_at")
+  promoId       String?        @map("promo_id")
+  promo         PromoCode?     @relation(fields: [promoId], references: [id], onDelete: Restrict)
+  amountRefunded Decimal       @default(0) @map("amount_refunded") @db.Decimal(10, 2)
   membership    Membership?
+  sessionCredits SessionCredit[]
   paidAt        DateTime?      @map("paid_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
 
   @@index([userId, status])
   @@index([status, createdAt])
+  @@index([promoId, status])
+  @@unique([userId, checkoutKey])
   @@map("payments")
+  @@schema("public")
+}
+
+enum PromoKind {
+  PERCENT
+  FIXED
+  @@schema("public")
+}
+
+model PromoCode {
+  id            String     @id @default(uuid())
+  code          String     @unique
+  kind          PromoKind
+  value         Int        // Percentage points or paise
+  appliesTo     PaymentPurpose[] @map("applies_to")
+  startsAt      DateTime?  @map("starts_at")
+  expiresAt     DateTime?  @map("expires_at")
+  maxUses       Int?       @map("max_uses")
+  perUserLimit  Int?       @map("per_user_limit")
+  isActive      Boolean    @default(true) @map("is_active")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  payments      Payment[]
+
+  @@map("promo_codes")
+  @@schema("public")
+}
+
+model SessionPack {
+  size      Int      @id
+  price     Decimal  @db.Decimal(10, 2)
+  isActive  Boolean  @default(true) @map("is_active")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("session_packs")
+  @@schema("public")
+}
+
+model SessionCredit {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentId     String        @map("payment_id")
+  payment       Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  appointmentId String?       @unique @map("appointment_id")
+  appointment   Appointment?  @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  usedAt        DateTime?     @map("used_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  @@index([userId, usedAt])
+  @@index([paymentId])
+  @@map("session_credits")
   @@schema("public")
 }
 

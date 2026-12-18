@@ -5,7 +5,6 @@ const { requireRole } = require("../../middlewares/role.middleware");
 const validate = require("../../middlewares/validate.middleware");
 const schemas = require("../../validators/appointment.validator");
 const { ROLES } = require("../../constants/roles");
-const { requireMembershipFeature } = require("../../middlewares/membership.middleware");
 
 /**
  * @swagger
@@ -30,7 +29,6 @@ router.post(
   "/",
   authenticate,
   requireRole(ROLES.USER, ROLES.ADMIN),
-  requireMembershipFeature("coachBooking"),
   validate(schemas.createAppointment),
   appointmentController.create
 );

@@ -50,8 +50,8 @@ const coachRepository = {
 
   deleteAvailabilitySlot: (id) => prisma.coachAvailability.delete({ where: { id } }),
 
-  listAvailability: (coachId) =>
-    prisma.coachAvailability.findMany({ where: { coachId }, orderBy: { dayOfWeek: "asc" } }),
+  listAvailability: (coachId, db = prisma) =>
+    db.coachAvailability.findMany({ where: { coachId }, orderBy: { dayOfWeek: "asc" } }),
 
   // ── Appointments booked with this coach (as the coach, not the booker) ──
   listAppointmentsForCoach: (coachId, { skip, take, status, userIds }) =>

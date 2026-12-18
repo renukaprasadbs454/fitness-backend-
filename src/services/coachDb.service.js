@@ -17,6 +17,10 @@ const HIDDEN_MODELS = [
   "AdminAuditLog",
   "WorkoutBundleAssignment",
   "Membership",
+  "PromoCode",
+  "SessionPack",
+  "SessionCredit",
+  "ConsultationClaim",
   "PlatformIntegration",
   "SupportTicket",
   "CoachReport"
@@ -55,6 +59,12 @@ const NO_GENERIC_CREATE = ["ChatMessage", "CustomWorkoutExercise"];
 // Ownership columns a coach may not rewrite on an existing row (that would let
 // them hand a row to, or take one from, someone outside their scope).
 const PROTECTED_UPDATE_FIELDS = ["id", "userId", "coachId"];
+
+function assertStandardAppointment(modelInfo, row) {
+  if (modelInfo.name === "Appointment" && row?.bookingKind && row.bookingKind !== "STANDARD") {
+    throw ApiError.forbidden("Manage consultation and credit bookings from Appointments");
+  }
+}
 
 // A coach's clients are only the users currently assigned to them.
 // `ownerIds` adds the coach's own account so
@@ -136,9 +146,10 @@ async function findScopedRow(modelInfo, delegate, id, ctx) {
   const scope = scopeFor(modelInfo, ctx);
   const row = await delegate.findFirst({
     where: scope ? { AND: [{ [idFieldOf(modelInfo)]: id }, scope] } : { [idFieldOf(modelInfo)]: id },
-    select: { [idFieldOf(modelInfo)]: true }
+    select: { [idFieldOf(modelInfo)]: true, ...(modelInfo.name === "Appointment" ? { bookingKind: true } : {}) }
   });
   if (!row) throw ApiError.notFound("Record not found");
+  return row;
 }
 
 async function listTables(coachUserId) {
@@ -227,6 +238,7 @@ async function createModelRow(coachUserId, modelName, data) {
   }
 
   const cleanedData = sanitizeModelData(modelInfo, data);
+  assertStandardAppointment(modelInfo, cleanedData);
 
   // A new row can only be attached to one of the coach's own assigned users...
   if (hasField(modelInfo, "userId") && !ctx.isHeadCoach && !ctx.clientIds.includes(cleanedData.userId)) {
@@ -245,9 +257,11 @@ async function updateModelRow(coachUserId, modelName, id, data) {
   const modelInfo = findVisibleModel(modelName, ctx.isHeadCoach);
   assertWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
-  await findScopedRow(modelInfo, delegate, id, ctx);
+  const existing = await findScopedRow(modelInfo, delegate, id, ctx);
+  assertStandardAppointment(modelInfo, existing);
 
   const cleanedData = sanitizeModelData(modelInfo, data);
+  assertStandardAppointment(modelInfo, cleanedData);
   PROTECTED_UPDATE_FIELDS.forEach((field) => delete cleanedData[field]);
 
   return delegate.update({ where: { [idFieldOf(modelInfo)]: id }, data: cleanedData });
@@ -258,7 +272,8 @@ async function deleteModelRow(coachUserId, modelName, id) {
   const modelInfo = findVisibleModel(modelName, ctx.isHeadCoach);
   assertWritable(modelInfo);
   const delegate = prisma[modelInfo.delegateName];
-  await findScopedRow(modelInfo, delegate, id, ctx);
+  const existing = await findScopedRow(modelInfo, delegate, id, ctx);
+  assertStandardAppointment(modelInfo, existing);
 
   return delegate.delete({ where: { [idFieldOf(modelInfo)]: id } });
 }

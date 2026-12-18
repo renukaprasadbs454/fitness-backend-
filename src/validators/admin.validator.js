@@ -124,7 +124,7 @@ const listPayments = {
     page: z.coerce.number().int().min(1).optional().default(1),
     limit: z.coerce.number().int().min(1).max(100).optional().default(20),
     status: z.enum(["PENDING", "SUCCESS", "FAILED", "REFUNDED"]).optional(),
-    purpose: z.enum(["COACH_SESSION", "SUBSCRIPTION", "CUSTOM_WORKOUT_PLAN", "OTHER"]).optional()
+    purpose: z.enum(["COACH_SESSION", "SUBSCRIPTION", "SESSION_PACK", "CUSTOM_WORKOUT_PLAN", "OTHER"]).optional()
   })
 };
 

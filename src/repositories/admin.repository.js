@@ -38,13 +38,13 @@ const adminRepository = {
 
   paymentTotals: async () => {
     const [succeeded, pending, refunded, failed] = await Promise.all([
-      prisma.payment.aggregate({ where: { status: "SUCCESS" }, _sum: { amount: true }, _count: true }),
+      prisma.payment.aggregate({ where: { status: "SUCCESS" }, _sum: { amount: true, amountRefunded: true }, _count: true }),
       prisma.payment.count({ where: { status: "PENDING" } }),
       prisma.payment.count({ where: { status: "REFUNDED" } }),
       prisma.payment.count({ where: { status: "FAILED" } })
     ]);
     return {
-      totalRevenue: succeeded._sum.amount || 0,
+      totalRevenue: succeeded._sum.amount?.minus(succeeded._sum.amountRefunded ?? 0) ?? 0,
       successfulCount: succeeded._count,
       pendingCount: pending,
       refundedCount: refunded,

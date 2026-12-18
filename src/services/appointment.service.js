@@ -9,6 +9,9 @@ const chatService = require("./chat.service");
 const chatRepository = require("../repositories/chat.repository");
 const notificationService = require("./notification.service");
 const { parsePagination, buildMeta } = require("../utils/pagination");
+const prisma = require("../database/prismaClient");
+const commerce = require("./commerceCatalog.service");
+const consultation = require("./consultation.service");
 
 // Coach availability ("09:00"-"17:00") is entered assuming IST, so it must be
 // read back in IST too — using the server's local timezone (Date#getHours /
@@ -43,14 +46,14 @@ function formatIst(date) {
 
 // `checkAvailability` is skipped when a coach schedules a session themselves:
 // their weekly slots describe when clients may book, not when the coach may work.
-async function assertNoConflict(coachId, scheduledAt, durationMinutes, excludeAppointmentId, { checkAvailability = true } = {}) {
+async function assertNoConflict(coachId, scheduledAt, durationMinutes, excludeAppointmentId, { checkAvailability = true, db = prisma } = {}) {
   const startsAt = new Date(scheduledAt);
   const endsAt = new Date(startsAt.getTime() + durationMinutes * 60000);
 
   if (checkAvailability) {
     // Availability check: coach must have an active slot covering this window.
     const dayOfWeek = getIstParts(startsAt).dayOfWeek;
-    const slots = await coachRepository.listAvailability(coachId);
+    const slots = await coachRepository.listAvailability(coachId, db);
     const withinAvailability = slots.some(
       (s) =>
         s.isActive &&
@@ -64,7 +67,7 @@ async function assertNoConflict(coachId, scheduledAt, durationMinutes, excludeAp
   }
 
   // Double-booking check: any existing PENDING/CONFIRMED appointment overlapping this window.
-  const candidates = await appointmentRepository.overlappingForCoach(coachId, startsAt, endsAt);
+  const candidates = await appointmentRepository.overlappingForCoach(coachId, startsAt, endsAt, db);
   const conflict = candidates.some((c) => {
     if (excludeAppointmentId && c.id === excludeAppointmentId) return false;
     const cStart = new Date(c.scheduledAt);
@@ -76,28 +79,49 @@ async function assertNoConflict(coachId, scheduledAt, durationMinutes, excludeAp
   }
 }
 
-async function create(userId, { coachId, title, scheduledAt, durationMinutes = 60, notes }, { onChatMessage } = {}) {
-  if (![45, 60].includes(durationMinutes)) throw ApiError.badRequest("Choose a 45- or 60-minute coaching session");
-  const coach = await coachRepository.findById(coachId);
-  if (!coach) throw ApiError.notFound("Coach not found");
-  const user = await userRepository.findById(userId);
-  if (user?.role === "USER" && user.assignedCoachId && user.assignedCoachId !== coachId) {
-    throw ApiError.forbidden("You can only book sessions with your assigned coach. Report a problem to request a change.");
-  }
-  if (user?.role === "USER" && !user.assignedCoachId) {
-    await userRepository.setAssignedCoach(userId, coachId);
-  }
-
-  await assertNoConflict(coachId, scheduledAt, durationMinutes);
-
-  const appointment = await appointmentRepository.create({
-    userId,
-    coachId,
-    title,
-    scheduledAt: new Date(scheduledAt),
-    durationMinutes,
-    notes
+async function create(userId, {
+  coachId, title, scheduledAt, durationMinutes = 60, notes, bookingKind = "STANDARD", consultationToken
+}, { onChatMessage } = {}) {
+  const startsAt = new Date(scheduledAt);
+  if (!Number.isFinite(startsAt.getTime()) || startsAt <= new Date()) throw ApiError.badRequest("Choose a future time.");
+  const sessionLength = bookingKind === "CONSULTATION" ? 30 : durationMinutes;
+  if (bookingKind !== "CONSULTATION" && ![45, 60].includes(sessionLength)) throw ApiError.badRequest("Choose a 45- or 60-minute coaching session");
+  const phoneHash = bookingKind === "CONSULTATION" ? consultation.bookingPhoneHash(userId, consultationToken) : null;
+  const result = await prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT id FROM public.users WHERE id = ${userId} FOR UPDATE`;
+    await db.$queryRaw`SELECT id FROM public.coaches WHERE id = ${coachId} FOR UPDATE`;
+    const [user, coach] = await Promise.all([
+      db.user.findUnique({ where: { id: userId } }),
+      db.coach.findUnique({ where: { id: coachId }, include: { user: { select: { fullName: true, isActive: true } } } })
+    ]);
+    if (!coach?.user.isActive) throw ApiError.notFound("Coach not found");
+    if (!user?.isActive) throw ApiError.notFound("Client not found");
+    if (user.role === "USER" && user.assignedCoachId && user.assignedCoachId !== coachId) {
+      throw ApiError.forbidden("You can only book sessions with your assigned coach. Report a problem to request a change.");
+    }
+    if (!phoneHash && (user.role === "USER" || bookingKind === "SESSION_CREDIT")) {
+      await commerce.requireActiveMembership(userId, db, bookingKind === "STANDARD");
+    }
+    await assertNoConflict(coachId, startsAt, sessionLength, undefined, { db });
+    const credit = bookingKind === "SESSION_CREDIT"
+      ? await db.sessionCredit.findFirst({ where: commerce.activeCredit(userId), orderBy: { createdAt: "asc" } })
+      : null;
+    if (bookingKind === "SESSION_CREDIT" && !credit) throw ApiError.conflict("No extra session credits are available.");
+    const appointment = await appointmentRepository.create({
+      userId, coachId, title: phoneHash ? "Free consultation" : title, scheduledAt: startsAt,
+      durationMinutes: sessionLength, notes, bookingKind
+    }, db);
+    if (phoneHash) {
+      const claim = await db.consultationClaim.createMany({
+        data: { phoneHash, appointmentId: appointment.id }, skipDuplicates: true
+      });
+      if (claim.count !== 1) throw ApiError.conflict("This phone number has already used its free consultation.");
+    }
+    if (credit) await db.sessionCredit.update({ where: { id: credit.id }, data: { appointmentId: appointment.id, usedAt: new Date() } });
+    if (user.role === "USER" && !user.assignedCoachId) await db.user.update({ where: { id: userId }, data: { assignedCoachId: coachId } });
+    return { appointment, coach, user };
   });
+  const { appointment, coach, user } = result;
 
   // Tell the coach when a client books so the Appointments badge reflects
   // new sessions as well as later schedule changes.
@@ -106,7 +130,7 @@ async function create(userId, { coachId, title, scheduledAt, durationMinutes = 6
       coach.userId,
       "APPOINTMENT_CHANGED",
       "New session booked",
-      `${user?.fullName || "A client"} booked "${title}" for ${formatIst(appointment.scheduledAt)}.`,
+      `${user?.fullName || "A client"} booked "${appointment.title}" for ${formatIst(appointment.scheduledAt)}.`,
       { data: { appointmentId: appointment.id, status: "BOOKED" } }
     ).catch((err) => logger.warn(`[appointments] coach booking notice failed: ${err.message}`));
   }
@@ -116,7 +140,7 @@ async function create(userId, { coachId, title, scheduledAt, durationMinutes = 6
     userId,
     "APPOINTMENT_CHANGED",
     "Session booked",
-    `Your session "${title}" with ${coach.user?.fullName || "your coach"} on ${formatIst(appointment.scheduledAt)} has been booked.`,
+    `Your session "${appointment.title}" with ${coach.user?.fullName || "your coach"} on ${formatIst(appointment.scheduledAt)} has been booked.`,
     { data: { appointmentId: appointment.id, status: "BOOKED" } }
   ).catch((err) => logger.warn(`[appointments] client booking notice failed: ${err.message}`));
 
@@ -129,8 +153,8 @@ async function create(userId, { coachId, title, scheduledAt, durationMinutes = 6
   await activityFeed.record(
     userId,
     "APPOINTMENT_BOOKED",
-    `Booked ${title} with ${coach.user?.fullName || "coach"}`
-  );
+    `Booked ${appointment.title} with ${coach.user?.fullName || "coach"}`
+  ).catch((error) => logger.warn(`[appointments] activity entry failed: ${error.message}`));
 
   // The coach's custom "thanks for booking" note lands in the client's Chats.
   // Best-effort: a chat hiccup must never make a successful booking look failed.
@@ -317,26 +341,26 @@ async function reschedule(userId, userRole, id, { scheduledAt, durationMinutes }
   if (appointment.status === "CANCELLED" || appointment.status === "COMPLETED") {
     throw ApiError.badRequest("Cannot reschedule a cancelled or completed appointment");
   }
-  const requestedDuration = durationMinutes ?? appointment.durationMinutes;
-  if (isOwner && !isCoachOnAppointment && userRole !== "ADMIN" && ![45, 60].includes(requestedDuration)) {
+  const requestedDuration = appointment.bookingKind === "CONSULTATION" ? 30 : durationMinutes ?? appointment.durationMinutes;
+  if (appointment.bookingKind !== "CONSULTATION" && isOwner && !isCoachOnAppointment && userRole !== "ADMIN" && ![45, 60].includes(requestedDuration)) {
     throw ApiError.badRequest("Choose a 45- or 60-minute coaching session");
   }
 
-  // Weekly availability describes when clients may book. A coach (or admin) moving a session
-  // isn't bound by it; a client moving their own booking is.
-  await assertNoConflict(
-    appointment.coachId,
-    scheduledAt,
-    requestedDuration,
-    id,
-    { checkAvailability: isOwner && !isCoachOnAppointment && userRole !== "ADMIN" }
-  );
-
   const moved = new Date(scheduledAt).getTime() !== new Date(appointment.scheduledAt).getTime();
-  const updated = await appointmentRepository.updateSchedule(id, {
-    scheduledAt: new Date(scheduledAt),
-    durationMinutes,
-    resetReminder: moved
+  const updated = await prisma.$transaction(async (db) => {
+    await db.$queryRaw`SELECT id FROM public.coaches WHERE id = ${appointment.coachId} FOR UPDATE`;
+    await db.$queryRaw`SELECT id FROM public.appointments WHERE id = ${id} FOR UPDATE`;
+    const current = await db.appointment.findUniqueOrThrow({ where: { id } });
+    if (["CANCELLED", "COMPLETED"].includes(current.status)) {
+      throw ApiError.badRequest("Cannot reschedule a cancelled or completed appointment");
+    }
+    // Coaches and admins can move bookings outside client-facing availability.
+    await assertNoConflict(appointment.coachId, scheduledAt, requestedDuration, id, {
+      checkAvailability: isOwner && !isCoachOnAppointment && userRole !== "ADMIN", db
+    });
+    return appointmentRepository.updateSchedule(id, {
+      scheduledAt: new Date(scheduledAt), durationMinutes: requestedDuration, resetReminder: moved
+    }, db);
   });
   await meetingService.rescheduleMeeting(updated);
   if (updated.status === "CONFIRMED" && moved) {
@@ -485,16 +509,13 @@ async function scheduleSessions(coachUserId, { userId, coachId, title, scheduled
     }
 
     try {
-      await assertNoConflict(coach.id, when, durationMinutes, undefined, { checkAvailability: false });
-      let appointment = await appointmentRepository.create({
-        userId,
-        coachId: coach.id,
-        title,
-        scheduledAt: when,
-        durationMinutes,
-        notes,
-        status: "CONFIRMED",
-        ...(meetingLink ? { meetingLink, meetingProvider: "MANUAL" } : {})
+      let appointment = await prisma.$transaction(async (db) => {
+        await db.$queryRaw`SELECT id FROM public.coaches WHERE id = ${coach.id} FOR UPDATE`;
+        await assertNoConflict(coach.id, when, durationMinutes, undefined, { checkAvailability: false, db });
+        return appointmentRepository.create({
+          userId, coachId: coach.id, title, scheduledAt: when, durationMinutes, notes, status: "CONFIRMED",
+          ...(meetingLink ? { meetingLink, meetingProvider: "MANUAL" } : {})
+        }, db);
       });
 
       if (generateMeet) {
