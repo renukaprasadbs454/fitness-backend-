@@ -1,6 +1,7 @@
 const { verifyAccessToken } = require("../utils/jwt");
 const prisma = require("../database/prismaClient");
 const chatService = require("../services/chat.service");
+const membershipService = require("../services/membership.service");
 const logger = require("../config/logger");
 
 // Simple sliding-window rate limit for message:send, since Express's
@@ -92,13 +93,38 @@ function registerChatGateway(io) {
     } catch {
       return next(new Error("Invalid or expired token"));
     }
-    next();
+    try {
+      socket.membership = await membershipService.assertChatAccess(socket.user);
+      next();
+    } catch (err) {
+      const error = new Error(err.code === "MEMBERSHIP_REQUIRED" ? err.message : "Unable to open chat");
+      error.data = { code: err.code };
+      next(error);
+    }
   });
 
   chatNsp.on("connection", (socket) => {
     const { id: userId } = socket.user;
     socket.join(`user:${userId}`);
     markOnline(io, userId);
+    let expiryTimer;
+    function scheduleExpiry(membership) {
+      if (socket.user.role !== "USER" || !socket.connected) return;
+      const checkInterval = 5 * 60 * 1000;
+      const untilExpiry = membership ? new Date(membership.endsAt).getTime() - Date.now() : checkInterval;
+      const delay = Math.min(Math.max(1, untilExpiry), checkInterval);
+      expiryTimer = setTimeout(async () => {
+        try {
+          scheduleExpiry(await membershipService.assertChatAccess(socket.user));
+        } catch (error) {
+          if (error.code === "MEMBERSHIP_REQUIRED") socket.emit("membership:required");
+          socket.disconnect(true);
+        }
+      }, delay);
+      expiryTimer.unref();
+    }
+    scheduleExpiry(socket.membership);
+    socket.once("disconnect", () => clearTimeout(expiryTimer));
 
     socket.on("room:join", async ({ roomId }, ack) => {
       try {

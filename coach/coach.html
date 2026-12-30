@@ -1067,8 +1067,8 @@
                             <span class="badge mt-1.5" :class="a.type === 'custom' ? 'badge-orange' : 'badge-blue'" x-text="a.type === 'custom' ? 'Custom' : 'Library'"></span>
                           </div>
                           <div class="flex flex-wrap justify-end gap-1">
-                            <button x-show="a.type === 'custom'" @click="reuseCustomWorkout(a, false)" class="p-1.5 text-xs text-primary-light">Copy</button>
-                            <button x-show="a.type === 'custom'" @click="reuseCustomWorkout(a, true)" class="p-1.5 text-xs text-primary-light">Reassign</button>
+                            <button @click="reuseWorkout(a, false)" class="p-1.5 text-xs text-primary-light">Copy</button>
+                            <button @click="reuseWorkout(a, true)" class="p-1.5 text-xs text-primary-light">Reassign</button>
                             <button @click="openEditAssignment(a)" title="Edit" class="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5">
                               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                             </button>
@@ -1264,38 +1264,47 @@
             <label class="text-sm">Bundle name <input x-model="bundleDraft.title" maxlength="120" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
             <label class="text-sm">Start date <input x-model="bundleDraft.startDate" type="date" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
           </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <label class="text-sm">Week
-              <select x-model.number="bundleWeek" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
-                <template x-for="week in 12" :key="week"><option :value="week" x-text="'Week ' + week"></option></template>
-              </select>
-            </label>
-            <label class="text-sm">Day
-              <select x-model.number="bundleDay" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
-                <template x-for="day in 7" :key="day"><option :value="day" x-text="bundleDayLabel((bundleWeek - 1) * 7 + day - 1)"></option></template>
-              </select>
-            </label>
-          </div>
-          <div class="flex flex-wrap items-end gap-2">
-            <label class="min-w-48 flex-1 text-sm">Workout
-              <select x-model="bundleWorkout" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
-                <option value="">Select a library or custom workout</option>
-                <template x-for="workout in bundleChoices()" :key="workout.kind + ':' + workout.workoutId">
-                  <option :value="workout.kind + ':' + workout.workoutId" x-text="workout.title + (workout.kind === 'CUSTOM' ? ' · Custom' : '')"></option>
+          <div class="space-y-3 rounded-2xl border border-dark-border bg-dark/30 p-4">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+              <label class="text-sm">Week
+                <select x-model.number="bundleWeek" class="mt-1 block w-40 rounded-lg border border-dark-border bg-dark p-2">
+                  <template x-for="week in 12" :key="week"><option :value="week" x-text="'Week ' + week + (bundleWeekEntries(week).length ? ' (' + bundleWeekEntries(week).length + ')' : '')"></option></template>
+                </select>
+              </label>
+              <button type="button" x-show="bundleWeek < 12 && bundleWeekEntries(bundleWeek).length" @click="copyBundleWeek()" class="rounded-lg border border-dark-border px-3 py-2 text-sm text-primary-light" x-text="'Copy week ' + bundleWeek + ' to week ' + (bundleWeek + 1)"></button>
+            </div>
+            <fieldset>
+              <legend class="mb-2 text-sm">Days <span class="text-slate-400">(choose one or more)</span></legend>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="day in 7" :key="day">
+                  <button type="button" @click="toggleBundleDay(day)" :aria-pressed="bundleDays.includes(day)" class="rounded-lg border px-3 py-2 text-sm" :class="bundleDays.includes(day) ? 'border-primary bg-primary text-white' : 'border-dark-border text-slate-300'" x-text="bundleDayLabel((bundleWeek - 1) * 7 + day - 1)"></button>
                 </template>
-              </select>
-            </label>
-            <button type="button" @click="addBundleWorkout()" :disabled="!bundleWorkout" class="rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary-light disabled:opacity-50">Add workout</button>
+                <button type="button" @click="bundleDays = bundleDays.length === 7 ? [] : [1, 2, 3, 4, 5, 6, 7]" class="px-2 py-2 text-sm text-primary-light" x-text="bundleDays.length === 7 ? 'Clear' : 'Whole week'"></button>
+              </div>
+            </fieldset>
+            <div class="flex flex-wrap items-end gap-2">
+              <label class="min-w-48 flex-1 text-sm">Workout
+                <select x-model="bundleWorkout" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2">
+                  <option value="">Select a library or custom workout</option>
+                  <template x-for="workout in bundleChoices()" :key="workout.kind + ':' + workout.workoutId">
+                    <option :value="workout.kind + ':' + workout.workoutId" x-text="workout.title + (workout.kind === 'CUSTOM' ? ' · Custom' : '')"></option>
+                  </template>
+                </select>
+              </label>
+              <button type="button" @click="addBundleWorkout()" :disabled="!bundleWorkout || !bundleDays.length" class="rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary-light disabled:opacity-50" x-text="bundleDays.length > 1 ? 'Add to ' + bundleDays.length + ' days' : 'Add workout'"></button>
+            </div>
+            <p x-show="!bundleWeekEntries(bundleWeek).length" class="text-sm text-slate-400" x-text="'Nothing planned for week ' + bundleWeek + ' yet.'"></p>
+            <ul class="space-y-2">
+              <template x-for="entry in bundleWeekEntries(bundleWeek)" :key="bundleEntryKey(entry)">
+                <li class="flex flex-wrap items-center gap-2 rounded-lg border border-dark-border p-2 text-sm">
+                  <span class="w-24 text-slate-400" x-text="bundleDayLabel(entry.dayOffset)"></span>
+                  <span class="min-w-40 flex-1 font-medium" x-text="entry.title"></span>
+                  <input x-show="entry.kind === 'PLAN'" x-model="entry.note" placeholder="Optional note" aria-label="Note for this workout" maxlength="500" class="rounded-lg border border-dark-border bg-dark px-2 py-1">
+                  <button type="button" @click="bundleDraft.entries = bundleDraft.entries.filter(item => bundleEntryKey(item) !== bundleEntryKey(entry))" class="text-primary-light">Remove</button>
+                </li>
+              </template>
+            </ul>
           </div>
-          <ul class="space-y-2">
-            <template x-for="entry in [...bundleDraft.entries].sort((a, b) => a.dayOffset - b.dayOffset)" :key="bundleEntryKey(entry)">
-              <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dark-border p-2 text-sm">
-                <span x-text="bundleDayLabel(entry.dayOffset) + ' · ' + entry.title"></span>
-                <input x-show="entry.kind === 'PLAN'" x-model="entry.note" placeholder="Optional note" aria-label="Note for this workout" maxlength="500" class="rounded-lg border border-dark-border bg-dark px-2 py-1">
-                <button type="button" @click="bundleDraft.entries = bundleDraft.entries.filter(item => bundleEntryKey(item) !== bundleEntryKey(entry))" class="text-primary-light">Remove</button>
-              </li>
-            </template>
-          </ul>
           <label class="block text-sm">Find clients <input type="search" x-model="bundleClientSearch" @input.debounce.250ms="searchBundleClients()" placeholder="Name, username or email" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></label>
           <div class="flex flex-wrap gap-2">
             <template x-for="client in bundleDraft.clients" :key="client.id">
@@ -1674,7 +1683,7 @@
         bundlePage: 1,
         bundleHasMore: false,
         bundleWeek: 1,
-        bundleDay: 1,
+        bundleDays: [1],
         bundleWorkout: "",
         bundlePlans: [],
         bundleClients: [],
@@ -2190,21 +2199,36 @@
           return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : `Day ${dayOffset + 1}`;
         },
 
+        toggleBundleDay(day) {
+          this.bundleDays = this.bundleDays.includes(day) ? this.bundleDays.filter((item) => item !== day) : [...this.bundleDays, day];
+        },
+
+        bundleWeekEntries(week) {
+          return this.bundleDraft.entries.filter((entry) => Math.floor(entry.dayOffset / 7) === week - 1)
+            .sort((a, b) => a.dayOffset - b.dayOffset);
+        },
+
+        // Adds the entries that aren't planned yet; returns false when none were added.
+        addBundleEntries(entries, duplicateMessage) {
+          const planned = new Set(this.bundleDraft.entries.map((entry) => this.bundleEntryKey(entry)));
+          const fresh = entries.filter((entry) => !planned.has(this.bundleEntryKey(entry)));
+          this.bundleMessage = !fresh.length ? duplicateMessage
+            : planned.size + fresh.length > 84 ? "A bundle can contain up to 84 workout entries." : "";
+          if (this.bundleMessage) return false;
+          this.bundleDraft.entries.push(...fresh);
+          return true;
+        },
+
         addBundleWorkout() {
           const choice = this.bundleChoices().find((item) => `${item.kind}:${item.workoutId}` === this.bundleWorkout);
           if (!choice) return;
-          const entry = { ...choice, dayOffset: (this.bundleWeek - 1) * 7 + this.bundleDay - 1 };
-          if (this.bundleDraft.entries.some((item) => this.bundleEntryKey(item) === this.bundleEntryKey(entry))) {
-            this.bundleMessage = "That workout is already on this day.";
-            return;
-          }
-          if (this.bundleDraft.entries.length >= 84) {
-            this.bundleMessage = "A bundle can contain up to 84 workout entries.";
-            return;
-          }
-          this.bundleDraft.entries.push(entry);
-          this.bundleWorkout = "";
-          this.bundleMessage = "";
+          const entries = this.bundleDays.map((day) => ({ ...choice, dayOffset: (this.bundleWeek - 1) * 7 + day - 1 }));
+          if (this.addBundleEntries(entries, "That workout is already planned for these days.")) this.bundleWorkout = "";
+        },
+
+        copyBundleWeek() {
+          const entries = this.bundleWeekEntries(this.bundleWeek).map((entry) => ({ ...entry, dayOffset: entry.dayOffset + 7 }));
+          if (this.addBundleEntries(entries, "The next week already has these workouts.")) this.bundleWeek += 1;
         },
 
         loadBundleDraft(bundle, reassign) {
@@ -2216,13 +2240,15 @@
           };
           this.bundleReview = false;
           this.bundleWeek = 1;
-          this.bundleDay = 1;
+          this.bundleDays = [1];
           this.bundleWorkout = "";
           this.bundleClientSearch = "";
           this.bundleClients = [];
           this.bundleMessage = "";
           this.bundleRequest = null;
-          this.$nextTick(() => this.$refs.bundleDialog.scrollTop = 0);
+          // Looked up now: the clicked button is gone from the page by the next tick.
+          const dialog = this.$refs.bundleDialog;
+          this.$nextTick(() => { dialog.scrollTop = 0; });
         },
 
         reviewBundle() {
@@ -2237,7 +2263,9 @@
           }
           this.bundleMessage = "";
           this.bundleReview = true;
-          this.$nextTick(() => this.$refs.bundleDialog.scrollTop = 0);
+          // Looked up now: the clicked button is gone from the page by the next tick.
+          const dialog = this.$refs.bundleDialog;
+          this.$nextTick(() => { dialog.scrollTop = 0; });
         },
 
         async sendBundle() {
@@ -2253,11 +2281,13 @@
             if (this.bundleRequest?.content !== content) this.bundleRequest = { content, id: crypto.randomUUID() };
             const bundle = await this.apiRequest("POST", "/api/v1/workout-assignments/bundles", { ...payload, requestId: this.bundleRequest.id });
             this.bundleDraft = { title: "", startDate, entries: [], clients: [], reassign: false };
+            this.bundleClientSearch = "";
+            this.bundleClients = [];
             this.bundleRequest = null;
             this.bundleReview = false;
             this.bundleMessage = "";
             this.bundleWeek = 1;
-            this.bundleDay = 1;
+            this.bundleDays = [1];
             this.showToast(`Assigned ${bundle.entries.length} workout(s) to ${bundle.recipientCount} client(s).`);
             this.fetchSentAssignments();
             await this.loadBundleHistory(1);
@@ -2294,9 +2324,13 @@
           this.assignFormError = "";
         },
 
-        reuseCustomWorkout(workout, reassign) {
+        reuseWorkout(workout, reassign) {
           this.resetAssignForm();
-          Object.assign(this.assignForm, {
+          if (workout.type === "plan") {
+            Object.assign(this.assignForm, {
+              mode: "CATALOG", reassign, selectedUser: reassign ? workout.user : null, selectedPlanId: workout.plan.id, note: workout.note || ""
+            });
+          } else Object.assign(this.assignForm, {
             mode: "CUSTOM", sourceId: workout.id, reassign, selectedUser: reassign ? workout.user : null,
             title: workout.title, description: workout.description || "", durationMinutes: workout.durationMinutes ?? "",
             difficulty: workout.difficulty, categoryKey: workout.categoryKey, accentColor: workout.accentColor,
@@ -2535,7 +2569,8 @@
             this.fetchMeetingStatus()
           ];
           this.fetchAvailability();
-          this.fetchAllCoaches();          this.loadWorkoutPlans();
+          this.fetchAllCoaches();
+          this.loadWorkoutPlans();
           this.searchClients("");
           this.fetchSentAssignments();
           if (this.activeRoom) this.loadMessages(true);
@@ -3020,7 +3055,8 @@
               this.fetchAvailability();
               this.fetchAppointments();
               this.fetchClients();
-              this.fetchAllCoaches();              this.loadWorkoutPlans();
+              this.fetchAllCoaches();
+              this.loadWorkoutPlans();
               this.searchClients("");
               this.fetchSentAssignments();
               this.fetchMeetingStatus();

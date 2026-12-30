@@ -1,3 +1,4 @@
+const env = require("../config/env");
 const prisma = require("../database/prismaClient");
 const adminRepository = require("../repositories/admin.repository");
 const ApiError = require("../utils/ApiError");
@@ -14,8 +15,27 @@ function toDto(record, now) {
   return {
     id: record.id, package: record.package, user: record.user, source: record.source,
     startsAt: record.startsAt, endsAt: record.endsAt, status,
-    sessionCount: record.sessionCount, sessionsUsed: record.sessionsUsed, transactionId: record.payment?.transactionId ?? null
+    sessionCount: record.sessionCount, sessionsUsed: record.sessionsUsed, transactionId: record.payment?.transactionId ?? null,
+    planChange: record.planChange, previousPlan: record.previousPlan
   };
+}
+
+/**
+ * Chat is part of a client's coaching plan. Clients who never had a plan keep
+ * access, so they can talk to their coach after a free consultation.
+ */
+async function assertChatAccess(user, db = prisma) {
+  if (user.role !== "USER" || !env.chatRequiresPlan) return null;
+  const membership = await current(user.id, db);
+  if (!membership) return null;
+  if (membership.status !== "ACTIVE" || membership.package.access?.chat === false) {
+    const error = new ApiError(402, membership.status === "ACTIVE"
+      ? "Your plan doesn't include chat. Choose another plan to message your coach."
+      : "Your plan has ended. Choose a plan to keep chatting with your coach.");
+    error.code = "MEMBERSHIP_REQUIRED";
+    throw error;
+  }
+  return membership;
 }
 
 /** Running plans that include coaching sessions. After an early renewal two can run at once. */
@@ -111,8 +131,11 @@ async function list(query) {
     REVOKED: { revokedAt: { not: null } },
     SCHEDULED: { revokedAt: null, startsAt: { gt: now } }
   };
-  const where = filters[query.status] ?? {};
-  const [records, total] = await Promise.all([
+  const where = { ...filters[query.status], ...(query.change ? { planChange: query.change } : {}) };
+  const active = activeAt(now);
+  const paidPlan = { ...active, source: "PAYMENT" };
+  const inAWeek = new Date(now.getTime() + 7 * 86400000);
+  const [records, total, paid, trial, endingSoon, expired] = await Promise.all([
     prisma.membership.findMany({
       where, skip, take: limit, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
@@ -121,9 +144,17 @@ async function list(query) {
         payment: { select: { transactionId: true } }
       }
     }),
-    prisma.membership.count({ where })
+    prisma.membership.count({ where }),
+    // Counted per client: someone who renews early has two plans running.
+    prisma.user.count({ where: { memberships: { some: paidPlan } } }),
+    prisma.user.count({ where: { memberships: { some: { ...active, source: "TRIAL" }, none: paidPlan } } }),
+    prisma.user.count({ where: { memberships: { some: active, none: { ...active, endsAt: { gt: inAWeek } } } } }),
+    prisma.user.count({ where: { memberships: { some: filters.EXPIRED, none: active } } })
   ]);
-  return { items: records.map((record) => toDto(record, now)), meta: buildMeta(page, limit, total) };
+  return {
+    items: records.map((record) => toDto(record, now)),
+    meta: { ...buildMeta(page, limit, total), summary: { paid, trial, endingSoon, expired } }
+  };
 }
 
-module.exports = { current, takeSession, grantTrial, list };
+module.exports = { current, assertChatAccess, takeSession, grantTrial, list };

@@ -20,16 +20,17 @@ async function requireActiveMembership(userId, db = prisma, booking = false) {
 
 async function getCatalog(userId) {
   const consultationVerification = consultation.verificationMode();
-  const [packs, balance, user] = await Promise.all([
+  const [packs, balance, user, consulted] = await Promise.all([
     prisma.sessionPack.findMany({ where: { isActive: true }, orderBy: { size: "asc" } }),
     prisma.sessionCredit.count({ where: activeCredit(userId) }),
     consultationVerification === "ACCOUNT_PHONE"
       ? prisma.user.findUnique({ where: { id: userId }, select: { phone: true } })
-      : null
+      : null,
+    prisma.consultationClaim.findFirst({ where: { appointment: { userId } }, select: { phoneHash: true } })
   ]);
   return {
     checkoutAvailable: razorpay.configured(),
-    consultationAvailable: Boolean(consultationVerification),
+    consultationAvailable: Boolean(consultationVerification) && !consulted,
     consultationVerification,
     hasConsultationPhone: Boolean(consultation.savedPhone(user?.phone)),
     packs: packs.map((pack) => ({ size: pack.size, amountPaise: paise(pack.price) })),
@@ -110,9 +111,15 @@ async function savePromo(adminId, data, id) {
 async function adminCatalog() {
   const [packs, promos] = await Promise.all([
     prisma.sessionPack.findMany({ orderBy: { size: "asc" } }),
-    prisma.promoCode.findMany({ orderBy: { createdAt: "desc" } })
+    prisma.promoCode.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { _count: { select: { payments: { where: { status: { in: ["SUCCESS", "REFUNDED"] } } } } } }
+    })
   ]);
-  return { packs: packs.map((row) => ({ size: row.size, amountPaise: paise(row.price), isActive: row.isActive })), promos };
+  return {
+    packs: packs.map((row) => ({ size: row.size, amountPaise: paise(row.price), isActive: row.isActive })),
+    promos: promos.map(({ _count, ...promo }) => ({ ...promo, redemptions: _count.payments }))
+  };
 }
 
 module.exports = { getCatalog, getQuote, adminCatalog, savePromo, setPack, paise, activeCredit, requireActiveMembership };

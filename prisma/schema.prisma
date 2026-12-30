@@ -1157,10 +1157,14 @@ model Membership {
   // Copied from the package when the plan starts, so later price-list edits don't change it.
   sessionCount Int?           @map("session_count")
   sessionsUsed Int            @default(0) @map("sessions_used")
+  // NEW, RENEWED, UPGRADED, DOWNGRADED or CHANGED (same price); null for trials.
+  planChange   String?        @map("plan_change")
+  previousPlan String?        @map("previous_plan")
   appointments Appointment[]
 
   @@index([userId, endsAt])
   @@index([endsAt])
+  @@index([planChange])
   @@map("memberships")
   @@schema("public")
 }

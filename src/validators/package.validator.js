@@ -5,9 +5,10 @@ const price = z.number().positive().max(1000000).refine(
   (amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 0.000001,
   "Use at most two decimal places"
 );
-// Memberships must not unlock app features such as workouts, nutrition or chat:
-// the app stores would then require their own billing instead of Razorpay.
+// Plans must not unlock app features such as workouts or nutrition: the app
+// stores would then require their own billing instead of Razorpay.
 const access = z.object({
+  chat: z.boolean().optional(),
   coachBooking: z.boolean().optional()
 }).strict();
 
@@ -35,7 +36,8 @@ const grantTrial = { body: z.object({ userId: z.string().uuid(), packageId: z.st
 const listMemberships = { query: z.object({
   page: z.coerce.number().int().min(1).max(10000).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
-  status: z.enum(["ACTIVE", "EXPIRED", "REVOKED", "SCHEDULED"]).optional()
+  status: z.enum(["ACTIVE", "EXPIRED", "REVOKED", "SCHEDULED"]).optional(),
+  change: z.enum(["NEW", "RENEWED", "UPGRADED", "DOWNGRADED", "CHANGED"]).optional()
 }) };
 
 module.exports = { idParam, createPackage, updatePackage, grantTrial, listMemberships };
