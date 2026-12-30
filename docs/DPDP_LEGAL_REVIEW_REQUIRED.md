@@ -19,7 +19,7 @@ Review at least:
 - Retention periods by record category, statutory/business holds, backups, object storage, email, logs, exports, and automated deletion/verification evidence.
 - Age eligibility and any child/guardian consent and processing restrictions. No age gate/guardian flow is implemented.
 - Nominee eligibility, identity/authority verification, succession/access procedure, and safeguards. Current nominee records are unverified and confer no access.
-- Access/correction/deletion identity verification, response timelines, exemptions/holds, human execution, provider propagation, appeals, and evidence. Deletion is not executed by this code.
+- Access/correction/deletion identity verification, response timelines, exemptions/holds, human execution, provider propagation, appeals, and evidence. Clients can delete their own account at once (`accountDeletion.service.js`); how long the anonymous payment records are kept still needs review. Coach deletion requests are not executed by this code.
 - Significant Data Fiduciary applicability, additional obligations, DPIA/audit, DPO/contact requirements, and confirm applicability against the commencement timeline above and any later Gazette notification.
 - Breach classification, containment, legal assessment, regulator and affected-person notification triggers/deadlines, delivery evidence, and on-call ownership. Current tool only records incidents.
 - Review current commencement notifications and rules at deployment; implementation dates and obligations can be staged.

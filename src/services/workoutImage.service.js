@@ -1,4 +1,5 @@
 const { createHmac, timingSafeEqual } = require("node:crypto");
+const { promises: fs } = require("node:fs");
 const path = require("node:path");
 const env = require("../config/env");
 const ApiError = require("../utils/ApiError");
@@ -72,4 +73,14 @@ function serve(req, res, next) {
   });
 }
 
-module.exports = { upload, serve, displayUrl, normalizeImageUrl };
+function isPrivateImage(imageUrl) {
+  const prefix = `${route}/private/`;
+  return Boolean(imageUrl?.startsWith(prefix)) && filenamePattern.test(imageUrl.slice(prefix.length));
+}
+
+async function removePrivateImage(imageUrl) {
+  if (!isPrivateImage(imageUrl)) return;
+  await fs.rm(path.resolve(env.storage.localUploadDir, directory, "private", path.posix.basename(imageUrl)), { force: true });
+}
+
+module.exports = { upload, serve, displayUrl, normalizeImageUrl, isPrivateImage, removePrivateImage };
