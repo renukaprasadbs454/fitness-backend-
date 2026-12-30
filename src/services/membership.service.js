@@ -30,21 +30,6 @@ async function current(userId, db = prisma) {
   return toDto(latest, now);
 }
 
-async function assertFeature(user, feature, db = prisma) {
-  if (user.role !== "USER") return null;
-  const membership = await current(user.id, db);
-  // Accounts with no membership keep access until paid enrollment is rolled out.
-  if (!membership) return null;
-  if (membership.status !== "ACTIVE" || membership.package.access?.[feature] === false) {
-    const error = new ApiError(402, membership.status === "ACTIVE"
-      ? "This feature requires a different membership plan."
-      : "Your membership has ended. Choose a plan to continue.");
-    error.code = "MEMBERSHIP_REQUIRED";
-    throw error;
-  }
-  return membership;
-}
-
 async function grantTrial(adminId, { userId, packageId }) {
   try {
     return await prisma.$transaction(async (db) => {
@@ -105,4 +90,4 @@ async function list(query) {
   return { items: records.map((record) => toDto(record, now)), meta: buildMeta(page, limit, total) };
 }
 
-module.exports = { current, assertFeature, grantTrial, list };
+module.exports = { current, grantTrial, list };

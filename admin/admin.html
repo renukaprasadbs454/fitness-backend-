@@ -1730,15 +1730,11 @@
                 <label class="text-sm">Base price (₹)<input type="number" x-model.number="packageDraft.basePrice" required min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Offer price (₹)<input type="number" x-model.number="packageDraft.offerPrice" min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Display order<input type="number" x-model.number="packageDraft.sortOrder" min="0" max="1000"></label>
-                <label class="text-sm">Custom workout limit<input type="number" x-model.number="packageDraft.customWorkoutLimit" min="0" max="1000" placeholder="Unlimited"></label>
               </div>
               <label class="block text-sm">Description<textarea x-model="packageDraft.description" maxlength="1500" rows="2" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
               <label class="block text-sm">Package highlights <span class="text-slate-400">(one per line)</span><textarea x-model="packageDraft.features" rows="3" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
               <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
                 <legend class="mb-2 font-semibold">Feature access</legend>
-                <label><input type="checkbox" x-model="packageDraft.chat"> Coach chat</label>
-                <label><input type="checkbox" x-model="packageDraft.workouts"> Workout tools</label>
-                <label><input type="checkbox" x-model="packageDraft.nutrition"> Nutrition calculations</label>
                 <label><input type="checkbox" x-model="packageDraft.coachBooking"> Coach booking</label>
               </fieldset>
               <div class="flex flex-wrap gap-5 text-sm">
@@ -4161,9 +4157,8 @@
             days: pkg?.durationDays ?? "", months,
             basePrice: pkg?.originalPrice ?? "", offerPrice: pkg && pkg.price < pkg.originalPrice ? pkg.price : "",
             sortOrder: pkg?.sortOrder ?? 0, trial: pkg?.trialDays === 7, isActive: pkg?.isActive ?? true,
-            features: (pkg?.features ?? []).join("\n"), chat: pkg?.access?.chat !== false,
-            workouts: pkg?.access?.workouts !== false, nutrition: pkg?.access?.nutrition !== false,
-            coachBooking: pkg?.access?.coachBooking !== false, customWorkoutLimit: pkg?.access?.customWorkoutLimit ?? ""
+            features: (pkg?.features ?? []).join("\n"),
+            coachBooking: pkg?.access?.coachBooking !== false
           };
           this.packageEditor = true;
           this.membershipError = "";
@@ -4186,10 +4181,7 @@
             description: draft.description.trim() || null, durationMonths: months, durationDays: customDays,
             price: offerPrice, originalPrice: basePrice, isActive: draft.isActive, trialDays: draft.trial ? 7 : 0,
             sortOrder: Number(draft.sortOrder), features: draft.features.split("\n").map((line) => line.trim()).filter(Boolean),
-            access: {
-              chat: draft.chat, workouts: draft.workouts, nutrition: draft.nutrition, coachBooking: draft.coachBooking,
-              customWorkoutLimit: draft.customWorkoutLimit === "" ? null : Number(draft.customWorkoutLimit)
-            }
+            access: { coachBooking: draft.coachBooking }
           };
           this.membershipSaving = true;
           this.membershipError = "";

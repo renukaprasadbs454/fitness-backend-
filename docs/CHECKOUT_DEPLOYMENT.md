@@ -36,7 +36,7 @@ Expo web uses Razorpay when the backend is configured. Native builds expose the 
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_MEMBERSHIP=true`
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_SESSION_PACK=true`
 
-The settings default to disabled. Qualifying live one-to-one coaching and digital membership access have different store payment rules. Confirm the classification of each product before enabling its native flag. Products that require store billing need the corresponding store integration.
+The settings default to disabled. Memberships may use Razorpay on phones only while they sell in-person classes: Apple and Google require their own billing for plans that unlock app features. That is why workouts, nutrition and coach chat are not tied to a plan. Live one-to-one coaching may use Razorpay. Set a flag only for products that fit these rules.
 
 ## Verify before switching to live keys
 
@@ -44,4 +44,4 @@ The settings default to disabled. Qualifying live one-to-one coaching and digita
 2. Change a plan price, then confirm that a new quote uses the new price and the earlier checkout preserves its agreed amount.
 3. Buy a session pack as a member. Check the credit balance, book with one credit, and cancel to verify that credit is restored. Check a full refund and verify that remaining credits are unavailable.
 4. Book a consultation with the configured phone mode. Confirm that a failed slot attempt leaves the consultation available and that the same number is rejected after a successful booking. With SMS enabled, also test a wrong code and a missing code.
-5. Expire a test membership and open chat. Check that the app opens the plan screen and restores access after a confirmed renewal.
+5. Expire a test membership. Check that chat, workouts and nutrition still open, and that booking a coaching session asks for a plan and works again after a confirmed renewal.
