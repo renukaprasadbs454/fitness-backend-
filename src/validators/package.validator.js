@@ -23,6 +23,7 @@ const packageBody = z.object({
   originalPrice: price,
   features: z.array(z.string().trim().min(1).max(120)).max(12).optional(),
   badge: z.string().trim().max(30).nullable().optional(),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Choose a valid plan color").optional(),
   isActive: z.boolean().optional(),
   trialDays: z.union([z.literal(0), z.literal(7)]).optional(),
   access: access.optional(),

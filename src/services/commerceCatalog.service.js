@@ -45,7 +45,7 @@ async function getProduct(db, userId, input) {
     return {
       purpose: "SUBSCRIPTION", referenceId: pkg.id, currency: pkg.currency, name: pkg.name,
       basePaise: paise(pkg.price), durationMonths: pkg.durationMonths, durationDays: pkg.durationDays,
-      sessionCount: pkg.sessionCount
+      sessionCount: pkg.sessionCount, color: pkg.color
     };
   }
   await requireActiveMembership(userId, db);

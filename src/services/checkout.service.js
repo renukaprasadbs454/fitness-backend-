@@ -15,7 +15,8 @@ function toDto(payment) {
     checkoutUrl: status === "PENDING" && expiresAt > new Date() ? payment.checkoutUrl : null,
     name: quote.name, purpose: payment.purpose, basePaise: quote.basePaise,
     discountPaise: quote.discountPaise, amountPaise: quote.amountPaise, currency: payment.currency,
-    durationMonths: quote.durationMonths, durationDays: quote.durationDays, sessionCount: quote.sessionCount, packSize: quote.packSize
+    durationMonths: quote.durationMonths, durationDays: quote.durationDays, sessionCount: quote.sessionCount, packSize: quote.packSize,
+    color: quote.color
   };
 }
 

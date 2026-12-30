@@ -21,6 +21,7 @@ function toDto(pkg) {
     currency: pkg.currency,
     features: pkg.features,
     badge: pkg.badge,
+    color: pkg.color,
     isActive: pkg.isActive,
     archivedAt: pkg.archivedAt,
     trialDays: pkg.trialDays,

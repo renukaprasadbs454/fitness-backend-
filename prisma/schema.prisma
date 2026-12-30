@@ -1121,6 +1121,7 @@ model Package {
   currency       String   @default("INR")
   features       String[]
   badge          String? // e.g. "BEST VALUE"
+  color          String   @default("#2563EB")
   isActive       Boolean  @default(true) @map("is_active")
   archivedAt     DateTime? @map("archived_at")
   trialDays      Int      @default(0) @map("trial_days")

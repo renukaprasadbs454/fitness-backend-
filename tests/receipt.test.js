@@ -8,6 +8,7 @@ process.env.JWT_REFRESH_SECRET ||= "test-refresh-secret";
 
 const { buildReceipt } = require("../src/services/receipt.service");
 const { planChange } = require("../src/services/checkout.service");
+const { updatePackage } = require("../src/validators/package.validator");
 const { assertChatAccess } = require("../src/services/membership.service");
 
 const payment = {
@@ -56,4 +57,9 @@ test("chat asks for a plan once the client's plan has ended or doesn't include i
 test("chat stays open for coaches and for clients who never had a plan", async () => {
   assert.equal(await assertChatAccess({ id: "c", role: "COACH" }, chatDb(plan(-1))), null);
   assert.equal(await assertChatAccess(client, chatDb(null)), null);
+});
+
+test("a plan color must be a six-digit hex color", () => {
+  assert.equal(updatePackage.body.safeParse({ color: "#EAB308" }).success, true);
+  for (const color of ["gold", "#FFF", "#EAB308;background:url(x)"]) assert.equal(updatePackage.body.safeParse({ color }).success, false);
 });

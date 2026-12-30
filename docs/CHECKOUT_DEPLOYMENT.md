@@ -23,7 +23,7 @@ With those variables unset, a client with a verified account email books using t
 
 ## Configure the catalog in Admin
 
-In **Memberships**, set each plan's validity and **Number of 1:1 sessions**. Leave the number blank for no limit; existing plans stay unlimited until you set one. A booking uses one session, whether the client or the coach makes it, and it must take place before the plan ends. Cancelling before the start time gives the session back. Changing a plan affects new purchases only.
+In **Memberships**, set each plan's validity and **Number of 1:1 sessions**. Leave the number blank for no limit; existing plans stay unlimited until you set one. A booking uses one session, whether the client or the coach makes it, and it must take place before the plan ends. Cancelling before the start time gives the session back. Changing a plan affects new purchases only. The **Plan color** is the exception: clients see a new color the next time the app loads their plans.
 
 Plan names, descriptions and highlights must describe coaching sessions, not app features such as workouts or nutrition, or the app stores may ask for their own billing.
 

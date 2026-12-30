@@ -4,7 +4,7 @@ const adminRepository = require("../repositories/admin.repository");
 const ApiError = require("../utils/ApiError");
 const { parsePagination, buildMeta } = require("../utils/pagination");
 
-const packageFields = { id: true, name: true, access: true };
+const packageFields = { id: true, name: true, access: true, color: true };
 const activeAt = (now) => ({ startsAt: { lte: now }, endsAt: { gt: now }, revokedAt: null });
 
 function toDto(record, now) {
