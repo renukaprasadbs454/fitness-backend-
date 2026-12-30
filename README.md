@@ -7,7 +7,7 @@ Node.js + Express + PostgreSQL (via Prisma) REST API for the FitNerve fitness pl
 - Express 4, PostgreSQL via Prisma ORM
 - JWT auth (access + refresh tokens), bcrypt password hashing
 - Socket.io for real-time chat and presence
-- Firebase Admin (FCM) for push notifications
+- Firebase Admin (FCM) for Android push notifications, Apple Push Notification service for iPhone
 - Nodemailer (SMTP) for OTP/password-reset emails
 - googleapis (OAuth2 + Calendar API) for the optional Google Calendar connection
 - Zod for request validation, Winston for logging
@@ -38,7 +38,8 @@ Every variable is read in `src/config/env.js`; `.env.example` lists them all wit
 | Storage | `STORAGE_DRIVER`, `S3_*` | `local` (disk under `uploads/`) by default; set to `s3` for any S3-compatible provider (e.g. Tigris) — needed on hosts with an ephemeral filesystem. |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Sends OTP/password-reset emails via Nodemailer. `SMTP_PASSWORD`, `SMTP_FROM_EMAIL` and `SMTP_FROM_NAME` are accepted as alternate spellings. Unset in development, the app logs a warning and skips sending. **In production a failed send returns an error** instead of pretending the code was sent. See *Email delivery* below. |
 | OTP | `OTP_EXPIRES_MIN`, `OTP_MAX_ATTEMPTS`, `OTP_BYPASS_CODE` | `OTP_BYPASS_CODE` is a **temporary** escape hatch, off unless set. When set, that code is accepted for **any** account in place of the emailed one, so leave it unset in real deployments. |
-| Push | `FCM_SERVICE_ACCOUNT_BASE64` | Base64-encoded Firebase service account JSON. |
+| Push | `FCM_SERVICE_ACCOUNT_BASE64` | Base64-encoded Firebase service account JSON. Sends to Android. |
+| Push | `APNS_KEY_BASE64`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`, `APNS_SANDBOX` | Apple push key (base64 of the `.p8` file), its key ID and team ID. Sends to iPhone. `APNS_SANDBOX=true` is only for development builds. |
 | Google Calendar | `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_CALENDAR_SCOPES`, `GOOGLE_TOKEN_ENCRYPTION_KEY` | Enables `/calendar/google/*`. The app fetches the client IDs from this API at connect time, so they must be set here. The web client secret is required only for the web flow. Encryption key: `openssl rand -hex 32`. Without these the endpoints return a config error but nothing else is affected. |
 | Cron | `ENABLE_CRON`, `REMINDER_SWEEP_CRON` | Workout/appointment reminder sweep. |
 

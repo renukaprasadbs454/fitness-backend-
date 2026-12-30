@@ -121,6 +121,16 @@ const env = {
     serviceAccountBase64: process.env.FCM_SERVICE_ACCOUNT_BASE64 || ""
   },
 
+  // iPhone push. The app registers Apple device tokens, which Firebase can't send to.
+  apns: {
+    keyBase64: process.env.APNS_KEY_BASE64?.trim() || "",
+    keyId: process.env.APNS_KEY_ID?.trim() || "",
+    teamId: process.env.APNS_TEAM_ID?.trim() || "",
+    topic: process.env.APNS_TOPIC?.trim() || "com.fitnerve.app",
+    // TestFlight and App Store builds use production; only development builds use the sandbox.
+    host: process.env.APNS_SANDBOX === "true" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com"
+  },
+
   google: {
     androidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID || "",
     iosClientId: process.env.GOOGLE_IOS_CLIENT_ID || "",
