@@ -94,7 +94,7 @@ function registerChatGateway(io) {
       return next(new Error("Invalid or expired token"));
     }
     try {
-      socket.membership = await membershipService.assertFeature(socket.user, "chat");
+      socket.membership = await membershipService.assertChatAccess(socket.user);
       next();
     } catch (err) {
       const error = new Error(err.code === "MEMBERSHIP_REQUIRED" ? err.message : "Unable to open chat");
@@ -115,7 +115,7 @@ function registerChatGateway(io) {
       const delay = Math.min(Math.max(1, untilExpiry), checkInterval);
       expiryTimer = setTimeout(async () => {
         try {
-          scheduleExpiry(await membershipService.assertFeature(socket.user, "chat"));
+          scheduleExpiry(await membershipService.assertChatAccess(socket.user));
         } catch (error) {
           if (error.code === "MEMBERSHIP_REQUIRED") socket.emit("membership:required");
           socket.disconnect(true);

@@ -1,6 +1,7 @@
 const notificationRepository = require("../repositories/notification.repository");
 const userRepository = require("../repositories/user.repository");
 const { parsePagination, buildMeta } = require("../utils/pagination");
+const apns = require("../config/apns");
 const { getMessaging } = require("../config/firebase");
 const logger = require("../config/logger");
 const prisma = require("../database/prismaClient");
@@ -95,14 +96,15 @@ function getChannelIdForType(type) {
 }
 
 /**
- * Sends a push notification to every device token registered for a user,
- * pruning tokens Firebase reports as unregistered/invalid along the way.
- * No-ops silently (with a log) if Firebase Admin isn't configured, so
- * local/dev environments never crash on a missing FCM credential.
+ * Sends a push notification to every device token registered for a user:
+ * Android through Firebase, iPhone straight through Apple. Tokens reported as
+ * no longer valid are removed. A platform whose credentials aren't configured
+ * is skipped, so local/dev environments never crash on a missing credential.
  */
 async function dispatchPush(userId, title, body, data = {}) {
   const messaging = getMessaging();
-  if (!messaging) return;
+  const apnsReady = apns.isConfigured();
+  if (!messaging && !apnsReady) return;
 
   const tokens = await notificationRepository.listDeviceTokens(userId);
   if (!tokens.length) {
@@ -110,6 +112,35 @@ async function dispatchPush(userId, title, body, data = {}) {
     return;
   }
 
+  const iosTokens = tokens.filter((t) => t.platform === "IOS");
+  const androidTokens = tokens.filter((t) => t.platform !== "IOS");
+  await Promise.all([
+    messaging && androidTokens.length ? sendToAndroid(messaging, userId, androidTokens, title, body, data) : null,
+    apnsReady && iosTokens.length ? sendToIos(userId, iosTokens, title, body, data) : null
+  ]);
+}
+
+async function sendToIos(userId, tokens, title, body, data) {
+  const payload = {
+    aps: { alert: { title, body }, sound: "default" },
+    // expo-notifications reads a remote notification's custom data from "body".
+    body: { ...data, type: data.type || "SYSTEM" }
+  };
+  await Promise.all(tokens.map(async ({ token }, idx) => {
+    try {
+      const result = await apns.send(token, payload);
+      if (result.ok) return;
+      logger.warn(`[notification] APNs delivery failed for user ${userId}, device ${idx}: ${result.status} ${result.reason || "unknown error"}`);
+      if (result.status === 410 || result.reason === "BadDeviceToken") {
+        await notificationRepository.removeDeviceToken(token);
+      }
+    } catch (err) {
+      logger.error(`[notification] APNs dispatch failed for user ${userId}, device ${idx}: ${err.message}`);
+    }
+  }));
+}
+
+async function sendToAndroid(messaging, userId, tokens, title, body, data) {
   const type = data.type || "SYSTEM";
   const channelId = getChannelIdForType(type);
 

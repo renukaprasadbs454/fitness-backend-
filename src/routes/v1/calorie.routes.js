@@ -3,7 +3,6 @@ const calorieController = require("../../controllers/calorie.controller");
 const { authenticate } = require("../../middlewares/auth.middleware");
 const validate = require("../../middlewares/validate.middleware");
 const schemas = require("../../validators/calorie.validator");
-const { requireMembershipFeature } = require("../../middlewares/membership.middleware");
 
 /**
  * @swagger
@@ -25,7 +24,6 @@ const { requireMembershipFeature } = require("../../middlewares/membership.middl
 router.post(
   "/calculate",
   authenticate,
-  requireMembershipFeature("nutrition"),
   validate(schemas.calculate),
   calorieController.calculate
 );

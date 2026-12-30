@@ -1,6 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const ApiResponse = require("../utils/ApiResponse");
 const privacy = require("../services/privacy.service");
+const accountDeletion = require("../services/accountDeletion.service");
 const prisma = require("../database/prismaClient");
 const ApiError = require("../utils/ApiError");
 
@@ -38,6 +39,11 @@ const adminLegalDocuments = asyncHandler(async (req, res) => {
 const dashboard = asyncHandler(async (req, res) => ApiResponse.success(res, 200, "Privacy information retrieved", await privacy.getDashboard(req.user.id)));
 const setConsent = asyncHandler(async (req, res) => ApiResponse.success(res, 201, "Your choice has been saved", await privacy.recordConsent(req.user.id, req.params.purposeKey, req.body.granted, { ip: req.ip, userAgent: req.get("user-agent") })));
 const createRequest = asyncHandler(async (req, res) => ApiResponse.success(res, 201, "Your privacy request was submitted", await privacy.createRequest(req.user.id, req.body, req.ip)));
+const deleteAccount = asyncHandler(async (req, res) => {
+  await accountDeletion.deleteOwnAccount(req.user.id, req.body?.password);
+  req.app.get("io")?.of("/chat").in(`user:${req.user.id}`).disconnectSockets(true);
+  return ApiResponse.success(res, 200, "Your account was deleted", null);
+});
 const createGrievance = asyncHandler(async (req, res) => ApiResponse.success(res, 201, "Your privacy concern was submitted", await privacy.createGrievance(req.user.id, req.body, req.ip)));
 const addNominee = asyncHandler(async (req, res) => ApiResponse.success(res, 201, "Nominee added. Their identity is not yet verified", await privacy.addNominee(req.user.id, req.body, req.ip)));
 const removeNominee = asyncHandler(async (req, res) => { await privacy.removeNominee(req.user.id, req.params.id, req.ip); return ApiResponse.success(res, 200, "Nominee removed", null); });
@@ -125,4 +131,4 @@ const updateBreach = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, 200, "Incident record updated. No external notifications were sent.", incident);
 });
 
-module.exports = { publicNotice, adminLegalDocuments, dashboard, setConsent, createRequest, createGrievance, addNominee, removeNominee, exportData, adminOverview, adminList, adminUpdate, processors, retentionPolicies, retentionDryRun, breaches, updateBreach };
+module.exports = { publicNotice, adminLegalDocuments, dashboard, setConsent, createRequest, deleteAccount, createGrievance, addNominee, removeNominee, exportData, adminOverview, adminList, adminUpdate, processors, retentionPolicies, retentionDryRun, breaches, updateBreach };

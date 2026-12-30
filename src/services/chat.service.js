@@ -72,7 +72,7 @@ async function eligibleClientIdsForCoach(coachId) {
 }
 
 async function getOrCreateRoom(requester, otherPartyId, { coachId: chosenCoachId } = {}) {
-  await membershipService.assertFeature(requester, "chat");
+  await membershipService.assertChatAccess(requester);
   let userId;
   let coachId;
   let otherUser;
@@ -111,7 +111,7 @@ async function getOrCreateRoom(requester, otherPartyId, { coachId: chosenCoachId
 }
 
 async function listMyRooms(currentUser, { all = false } = {}) {
-  await membershipService.assertFeature(currentUser, "chat");
+  await membershipService.assertChatAccess(currentUser);
   if (currentUser.role === "COACH") {
     const coach = await coachRepository.findByUserId(currentUser.id);
     if (!coach) return [];
@@ -150,7 +150,7 @@ async function assertParticipant(roomId, currentUser) {
   if (!isUserSide && !isCoachSide) {
     throw ApiError.forbidden("You are not a participant in this chat room");
   }
-  await membershipService.assertFeature(currentUser, "chat");
+  await membershipService.assertChatAccess(currentUser);
   let canSend = false;
   if (isUserSide && currentUser.role === "USER") {
     const user = await userRepository.findById(currentUser.id);

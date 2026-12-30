@@ -303,7 +303,7 @@
           <span x-show="!sidebarCollapsed">Manage Coaches</span>
         </button>
         <button @click="openMemberships()"
-          :class="[currentView === 'memberships' ? 'nav-item-active' : 'nav-item text-slate-400', sidebarCollapsed ? 'justify-center px-0' : 'px-3']"
+          :class="[['memberships', 'commerce'].includes(currentView) ? 'nav-item-active' : 'nav-item text-slate-400', sidebarCollapsed ? 'justify-center px-0' : 'px-3']"
           class="w-full flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium" title="Memberships">
           <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M4 6h16v12H4zM7 10h5m-5 4h10"/></svg>
           <span x-show="!sidebarCollapsed">Memberships</span>
@@ -364,7 +364,7 @@
           { name: 'WorkoutPlanExercise', view: 'plan-exercises', label: 'Plan Exercises', icon: 'M5 5h14v14H5zM8 9h8m-8 3h8m-8 3h5' }
         ]" :key="item.name">
           <button @click="openAdminFeature(item.view)"
-            :class="currentView === item.view ? 'nav-item-active' : 'nav-item text-slate-400'"
+            :class="[currentView === item.view ? 'nav-item-active' : 'nav-item text-slate-400', sidebarCollapsed ? 'justify-center px-0' : 'px-3']"
             class="w-full flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium"
             :title="sidebarCollapsed ? item.label : ''">
             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="item.icon"/></svg>
@@ -1697,13 +1697,22 @@
               </div>
             </div>
             <p x-show="membershipError" x-text="membershipError" role="alert" class="text-sm text-orange-300"></p>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <template x-for="[label, key, color] in [['Paid members', 'paid', 'text-emerald-400'], ['On a trial', 'trial', ''], ['Ending in 7 days', 'endingSoon', 'text-orange-400'], ['Expired', 'expired', 'text-red-400']]" :key="key">
+                <div class="rounded-xl border border-dark-border bg-dark-card p-4">
+                  <p class="text-xs uppercase tracking-wide text-slate-500" x-text="label"></p>
+                  <p class="mt-1 text-lg font-bold" :class="color" x-text="membershipSummary?.[key] ?? '–'"></p>
+                </div>
+              </template>
+            </div>
             <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               <template x-for="pkg in membershipPackages" :key="pkg.id">
-                <div class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-2">
-                  <div class="flex items-start justify-between gap-2"><h2 class="font-semibold" x-text="pkg.name"></h2>
-                    <span class="text-xs text-slate-400" x-text="pkg.archivedAt ? 'Archived' : pkg.isActive ? 'Active' : 'Inactive'"></span>
+                <div class="rounded-2xl border border-t-4 border-dark-border bg-dark-card p-4 space-y-2" :style="{ borderTopColor: pkg.color }">
+                  <div class="flex items-start justify-between gap-2"><h2 class="font-semibold"><span x-text="pkg.name"></span> <span x-show="pkg.badge" class="ml-1 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-medium text-primary" x-text="pkg.badge"></span></h2>
+                    <span class="rounded px-2 py-0.5 text-xs font-medium" :class="pkg.isActive && !pkg.archivedAt ? 'bg-emerald-500/15 text-emerald-400' : 'bg-slate-500/15 text-slate-400'" x-text="pkg.archivedAt ? 'Archived' : pkg.isActive ? 'Active' : 'Inactive'"></span>
                   </div>
-                  <p class="text-sm text-slate-400" x-text="formatCurrency(pkg.price, pkg.currency) + ' · ' + (pkg.durationDays ? pkg.durationDays + ' days' : pkg.durationMonths + ' months')"></p>
+                  <p><span class="text-lg font-bold" x-text="formatCurrency(pkg.price, pkg.currency)"></span> <span x-show="Number(pkg.originalPrice) > Number(pkg.price)" class="text-sm text-slate-500 line-through" x-text="formatCurrency(pkg.originalPrice, pkg.currency)"></span></p>
+                  <p class="text-sm text-slate-400" x-text="packageTerms(pkg)"></p>
                   <p x-show="pkg.description" class="text-sm text-slate-400" x-text="pkg.description"></p>
                   <div x-show="!pkg.archivedAt" class="flex flex-wrap gap-3 text-sm">
                     <button type="button" @click="openPackageEditor(pkg)" class="text-primary">Edit</button>
@@ -1727,19 +1736,30 @@
                 </label>
                 <label x-show="packageDraft.cycle === 'days'" class="text-sm">Days<input type="number" x-model.number="packageDraft.days" min="1" max="1825" :required="packageDraft.cycle === 'days'"></label>
                 <label x-show="packageDraft.cycle === 'months'" class="text-sm">Months<input type="number" x-model.number="packageDraft.months" min="1" max="60" :required="packageDraft.cycle === 'months'"></label>
+                <label class="text-sm">Number of 1:1 sessions<input type="number" x-model.number="packageDraft.sessionCount" min="1" max="1000" step="1" placeholder="Unlimited"></label>
                 <label class="text-sm">Base price (₹)<input type="number" x-model.number="packageDraft.basePrice" required min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Offer price (₹)<input type="number" x-model.number="packageDraft.offerPrice" min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Display order<input type="number" x-model.number="packageDraft.sortOrder" min="0" max="1000"></label>
-                <label class="text-sm">Custom workout limit<input type="number" x-model.number="packageDraft.customWorkoutLimit" min="0" max="1000" placeholder="Unlimited"></label>
               </div>
+              <fieldset class="text-sm">
+                <legend class="mb-2">Plan color</legend>
+                <div class="flex flex-wrap items-center gap-2">
+                  <template x-for="[name, color] in planColors" :key="color">
+                    <button type="button" @click="packageDraft.color = color" :title="name" :aria-label="name" :aria-pressed="packageDraft.color.toUpperCase() === color" class="h-9 w-9 rounded-full border-2" :class="packageDraft.color.toUpperCase() === color ? 'border-white' : 'border-dark-border'" :style="{ backgroundColor: color }"></button>
+                  </template>
+                  <label class="ml-1 flex items-center gap-2">Any color <input type="color" x-model="packageDraft.color" class="h-9 w-12 cursor-pointer rounded-lg border border-dark-border bg-dark p-1"></label>
+                </div>
+                <div class="mt-3 max-w-sm rounded-xl px-4 py-3" :style="{ backgroundColor: packageDraft.color, color: textOn(packageDraft.color) }">
+                  <p class="text-lg font-bold" x-text="packageDraft.name || 'Plan name'"></p>
+                  <p class="text-xs">This is how the plan's header looks to clients.</p>
+                </div>
+              </fieldset>
               <label class="block text-sm">Description<textarea x-model="packageDraft.description" maxlength="1500" rows="2" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
               <label class="block text-sm">Package highlights <span class="text-slate-400">(one per line)</span><textarea x-model="packageDraft.features" rows="3" class="mt-1 w-full rounded-lg border border-dark-border bg-dark p-2"></textarea></label>
               <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
                 <legend class="mb-2 font-semibold">Feature access</legend>
-                <label><input type="checkbox" x-model="packageDraft.chat"> Coach chat</label>
-                <label><input type="checkbox" x-model="packageDraft.workouts"> Workout tools</label>
-                <label><input type="checkbox" x-model="packageDraft.nutrition"> Nutrition calculations</label>
-                <label><input type="checkbox" x-model="packageDraft.coachBooking"> Coach booking</label>
+                <label><input type="checkbox" x-model="packageDraft.coachBooking"> 1:1 coaching sessions</label>
+                <label><input type="checkbox" x-model="packageDraft.chat"> Chat with coach</label>
               </fieldset>
               <div class="flex flex-wrap gap-5 text-sm">
                 <label><input type="checkbox" x-model="packageDraft.trial"> Allow admin-granted seven-day trial</label>
@@ -1776,16 +1796,21 @@
             <div class="rounded-2xl border border-dark-border bg-dark-card p-4 space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <h2 class="font-bold">Client memberships</h2>
+                <div class="flex flex-wrap gap-2">
+                <select x-model="membershipChangeFilter" @change="loadMembershipRows(1)" aria-label="Filter plan changes" class="rounded-lg border border-dark-border bg-dark p-2 text-sm">
+                  <option value="">All plan changes</option><option value="UPGRADED">Upgrades</option><option value="DOWNGRADED">Downgrades</option><option value="CHANGED">Same-price changes</option><option value="RENEWED">Renewals</option><option value="NEW">New clients</option>
+                </select>
                 <select x-model="membershipStatusFilter" @change="loadMembershipRows(1)" aria-label="Filter membership status" class="rounded-lg border border-dark-border bg-dark p-2 text-sm">
                   <option value="">All statuses</option><option value="ACTIVE">Active</option><option value="EXPIRED">Expired</option><option value="SCHEDULED">Scheduled</option><option value="REVOKED">Revoked</option>
                 </select>
+                </div>
               </div>
               <p x-show="!membershipRows.length" class="text-sm text-slate-400">No memberships for this selection.</p>
               <template x-for="item in membershipRows" :key="item.id">
-                <div class="flex flex-wrap justify-between gap-2 border-t border-dark-border pt-3 text-sm">
+                <div class="grid gap-2 border-t border-dark-border pt-3 text-sm sm:grid-cols-3">
                   <div><p class="font-semibold" x-text="item.user.fullName"></p><p class="text-slate-400" x-text="item.user.email"></p></div>
-                  <div><p x-text="item.package.name + ' · ' + item.source"></p><p class="text-slate-400" x-text="formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)"></p></div>
-                  <div><p x-text="item.status"></p><p x-show="item.transactionId" class="text-slate-400" x-text="item.transactionId"></p></div>
+                  <div><p class="font-semibold"><span class="mr-2 inline-block h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: item.package.color }"></span><span x-text="item.package.name + (item.source === 'TRIAL' ? ' · Trial' : '')"></span></p><p x-show="item.planChange" :class="{ UPGRADED: 'text-emerald-400', DOWNGRADED: 'text-orange-400' }[item.planChange] || 'text-slate-400'" x-text="planChangeLabel(item)"></p><p x-show="item.sessionCount" class="text-slate-400" x-text="item.sessionsUsed + ' of ' + item.sessionCount + ' sessions used'"></p><p class="text-slate-400" x-text="formatDate(item.startsAt) + ' – ' + formatDate(item.endsAt)"></p></div>
+                  <div class="sm:text-right"><span class="rounded px-2 py-0.5 text-xs font-medium" :class="{ ACTIVE: 'bg-emerald-500/15 text-emerald-400', EXPIRED: 'bg-red-500/15 text-red-400' }[item.status] || 'bg-slate-500/15 text-slate-400'" x-text="item.status"></span><p x-show="item.transactionId" class="mt-1 break-all font-mono text-xs text-slate-400" x-text="item.transactionId"></p></div>
                 </div>
               </template>
               <div x-show="membershipPages > 1" class="flex gap-3 text-sm">
@@ -1828,8 +1853,8 @@
               <template x-for="promo in commercePromos" :key="promo.id">
                 <div class="flex flex-wrap justify-between gap-3 border-t border-dark-border pt-3 text-sm">
                   <div>
-                    <p class="font-semibold" x-text="promo.code + ' · ' + (promo.kind === 'PERCENT' ? promo.value + '%' : formatCurrency(promo.value / 100, 'INR'))"></p>
-                    <p class="text-slate-400" x-text="promo.isActive ? 'Enabled' : 'Disabled'"></p>
+                    <p class="font-semibold" x-text="promo.code + ' · ' + (promo.kind === 'PERCENT' ? promo.value + '% off' : formatCurrency(promo.value / 100, 'INR') + ' off')"></p>
+                    <p class="text-slate-400" x-text="promoTerms(promo)"></p>
                   </div>
                   <button type="button" @click="openPromoEditor(promo)" class="font-semibold text-primary">Edit</button>
                 </div>
@@ -1871,11 +1896,11 @@
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
             <div>
               <h1 class="text-2xl font-bold">Payments</h1>
-              <p class="text-slate-400 text-sm mt-0.5">Every payment recorded across coach sessions, subscriptions, and plans.</p>
+              <p class="text-slate-400 text-sm mt-0.5">Every plan and session pack payment. Updates every 30 seconds.</p>
             </div>
             <div class="flex flex-wrap gap-2">
             <select x-model="paymentsFilters.searchColumn" class="px-3 py-2.5 bg-dark-card border border-dark-border rounded-lg text-sm text-white sm:w-40 focus:outline-none focus:border-primary" aria-label="Search payments by column">
-              <option value="ALL">All columns</option><option value="user">User</option><option value="amount">Amount</option><option value="purpose">Purpose</option><option value="method">Method</option><option value="status">Status</option><option value="when">When</option>
+              <option value="ALL">All columns</option><option value="user">User</option><option value="amount">Amount</option><option value="purpose">Plan or pack</option><option value="method">Method</option><option value="status">Status</option><option value="transaction">Transaction ID</option><option value="when">When</option>
             </select>
             <input type="search" x-model="paymentsFilters.search" @input.debounce.350ms="paymentsFilters.page = 1" placeholder="Search payments…" class="px-3 py-2.5 bg-dark-card border border-dark-border rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-primary sm:w-48">
             <select x-model="paymentsFilters.status" @change="paymentsFilters.page = 1" class="px-3 py-2.5 bg-dark-card border border-dark-border rounded-lg text-sm text-white sm:w-44 focus:outline-none focus:border-primary">
@@ -1914,9 +1939,10 @@
                 <tr class="border-b border-dark-border">
                   <th class="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">User</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">Amount</th>
-                  <th class="hidden sm:table-cell text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">Purpose</th>
+                  <th class="hidden sm:table-cell text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">For</th>
                   <th class="hidden md:table-cell text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">Method</th>
                   <th class="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">Status</th>
+                  <th class="text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">Transaction ID</th>
                   <th class="hidden md:table-cell text-left px-4 py-3 text-xs font-semibold text-slate-400 uppercase">When</th>
                 </tr>
               </thead>
@@ -1928,18 +1954,21 @@
                       <p class="text-xs text-slate-500 truncate" x-text="p.user?.email || ''"></p>
                     </td>
                     <td data-label="Amount" class="px-4 py-3 font-mono text-slate-300 whitespace-nowrap" x-text="formatCurrency(p.amount, p.currency)"></td>
-                    <td data-label="Purpose" class="hidden sm:table-cell px-4 py-3 text-slate-400 text-xs" x-text="(p.purpose || '').replace(/_/g, ' ')"></td>
+                    <td data-label="For" class="hidden sm:table-cell px-4 py-3">
+                      <p x-text="p.packageQuote?.name || (p.purpose || '').replace(/_/g, ' ')"></p>
+                      <p x-show="p.packageQuote?.promoCode" class="text-xs text-slate-400" x-text="'Promo ' + p.packageQuote?.promoCode + ': ' + formatCurrency((p.packageQuote?.discountPaise || 0) / 100, p.currency) + ' off'"></p>
+                    </td>
                     <td data-label="Method" class="hidden md:table-cell px-4 py-3 text-slate-400 text-xs" x-text="p.method || p.providerMethod || '—'"></td>
                     <td data-label="Status" class="px-4 py-3">
                       <span class="px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap" :class="paymentStatusBadgeClass(p.status)" x-text="p.status"></span>
-                      <p x-show="p.transactionId" class="mt-1 text-xs text-slate-400" x-text="p.transactionId"></p>
                       <p x-show="Number(p.amountRefunded) > 0" class="mt-1 text-xs text-slate-400" x-text="'Refunded ' + formatCurrency(p.amountRefunded, p.currency)"></p>
                     </td>
+                    <td data-label="Transaction ID" class="px-4 py-3 font-mono text-xs text-slate-400" x-text="p.transactionId || '—'"></td>
                     <td data-label="When" class="hidden md:table-cell px-4 py-3 text-slate-400 whitespace-nowrap" x-text="formatDateTime(p.createdAt)"></td>
                   </tr>
                 </template>
                 <tr x-show="pagedPayments.data.length === 0">
-                  <td colspan="6" class="px-4 py-10 text-center text-slate-500">No payments recorded yet.</td>
+                  <td colspan="7" class="px-4 py-10 text-center text-slate-500">No payments recorded yet.</td>
                 </tr>
               </tbody>
             </table>
@@ -2902,11 +2931,14 @@
         membershipRows: [],
         membershipPage: 1,
         membershipPages: 1,
+        membershipChangeFilter: "",
+        membershipSummary: null,
+        planColors: [["Blue", "#2563EB"], ["Teal", "#0F766E"], ["Green", "#15803D"], ["Purple", "#7C3AED"], ["Pink", "#DB2777"], ["Bronze", "#9A5B2E"], ["Silver", "#CBD5E1"], ["Gold", "#EAB308"], ["Black", "#0F172A"]],
         membershipStatusFilter: "",
         membershipError: "",
         membershipSaving: false,
         packageEditor: false,
-        packageDraft: {},
+        packageDraft: { color: "#2563EB" },
         trialSearch: "",
         trialClients: [],
         trialUserId: "",
@@ -3033,6 +3065,7 @@
         // ================= INIT =================
         init() {
           this.loadState();
+          setInterval(() => this.refreshBillingLogs(), 30000);
           this.handleIntegrationRedirect();
           window.addEventListener("storage", (event) => {
             if (event.key !== "fitnerveAdminAuth") return;
@@ -4142,9 +4175,11 @@
 
         async loadMembershipRows(page) {
           const status = this.membershipStatusFilter;
+          const change = this.membershipChangeFilter;
           try {
-            const { data, meta } = await this.apiRequestWithMeta("GET", `/api/v1/packages/admin/memberships?page=${page}${status ? "&status=" + status : ""}`);
-            if (status !== this.membershipStatusFilter) return;
+            const { data, meta } = await this.apiRequestWithMeta("GET", `/api/v1/packages/admin/memberships?page=${page}${status ? "&status=" + status : ""}${change ? "&change=" + change : ""}`);
+            if (status !== this.membershipStatusFilter || change !== this.membershipChangeFilter) return;
+            this.membershipSummary = meta.summary;
             this.membershipRows = data;
             this.membershipPage = meta.page;
             this.membershipPages = meta.totalPages;
@@ -4153,17 +4188,61 @@
           }
         },
 
+        // Dark or white text, whichever is easier to read on the color. Same rule as the app.
+        textOn(hex) {
+          const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+            .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0589 ? "#FFFFFF" : "#0F172A";
+        },
+
+        promoTerms(promo) {
+          const used = `${promo.redemptions} used${promo.maxUses ? ` of ${promo.maxUses}` : ""}`;
+          return [
+            promo.isActive ? "Enabled" : "Disabled",
+            promo.appliesTo.map((purpose) => purpose === "SUBSCRIPTION" ? "Plans" : "Session packs").join(" and "),
+            used, promo.expiresAt ? `Ends ${this.formatDate(promo.expiresAt)}` : ""
+          ].filter(Boolean).join(" · ");
+        },
+
+        packageTerms(pkg) {
+          const count = (value, unit) => `${value} ${unit}${value === 1 ? "" : "s"}`;
+          return [
+            pkg.durationDays ? count(pkg.durationDays, "day") : count(pkg.durationMonths, "month"),
+            pkg.sessionCount ? count(pkg.sessionCount, "session") : "Unlimited sessions",
+            pkg.trialDays ? "Trial allowed" : ""
+          ].filter(Boolean).join(" · ");
+        },
+
+        planChangeLabel(item) {
+          return {
+            NEW: "New client", RENEWED: "Renewed", UPGRADED: `Upgraded from ${item.previousPlan}`,
+            DOWNGRADED: `Downgraded from ${item.previousPlan}`, CHANGED: `Changed from ${item.previousPlan}`
+          }[item.planChange];
+        },
+
+        // Keeps the subscription and payment logs current while an admin has them open.
+        async refreshBillingLogs() {
+          if (!this.isAuthenticated || document.hidden) return;
+          if (this.currentView === "memberships") await this.loadMembershipRows(this.membershipPage);
+          if (this.currentView !== "payments") return;
+          const [payments, dashboard] = await Promise.all([
+            this.apiRequest("GET", "/api/v1/admin/payments?limit=100"), this.apiRequest("GET", "/api/v1/admin/dashboard")
+          ]).catch(() => []);
+          if (payments) this.payments = payments;
+          if (dashboard) this.liveDashboard = dashboard;
+        },
+
         openPackageEditor(pkg = null) {
           const months = pkg?.durationMonths ?? 1;
           this.packageDraft = {
             id: pkg?.id, name: pkg?.name ?? "", tagline: pkg?.tagline ?? "", description: pkg?.description ?? "",
-            badge: pkg?.badge ?? "", cycle: pkg?.durationDays ? "days" : [1, 3, 6, 12].includes(months) ? String(months) : "months",
+            badge: pkg?.badge ?? "", color: pkg?.color ?? "#2563EB", cycle: pkg?.durationDays ? "days" : [1, 3, 6, 12].includes(months) ? String(months) : "months",
             days: pkg?.durationDays ?? "", months,
             basePrice: pkg?.originalPrice ?? "", offerPrice: pkg && pkg.price < pkg.originalPrice ? pkg.price : "",
             sortOrder: pkg?.sortOrder ?? 0, trial: pkg?.trialDays === 7, isActive: pkg?.isActive ?? true,
-            features: (pkg?.features ?? []).join("\n"), chat: pkg?.access?.chat !== false,
-            workouts: pkg?.access?.workouts !== false, nutrition: pkg?.access?.nutrition !== false,
-            coachBooking: pkg?.access?.coachBooking !== false, customWorkoutLimit: pkg?.access?.customWorkoutLimit ?? ""
+            features: (pkg?.features ?? []).join("\n"),
+            coachBooking: pkg?.access?.coachBooking !== false, chat: pkg?.access?.chat !== false, sessionCount: pkg?.sessionCount ?? ""
           };
           this.packageEditor = true;
           this.membershipError = "";
@@ -4182,14 +4261,12 @@
             return;
           }
           const payload = {
-            name: draft.name, tagline: draft.tagline.trim() || null, badge: draft.badge.trim() || null,
+            name: draft.name, tagline: draft.tagline.trim() || null, badge: draft.badge.trim() || null, color: draft.color,
             description: draft.description.trim() || null, durationMonths: months, durationDays: customDays,
+            sessionCount: draft.sessionCount === "" || draft.sessionCount == null ? null : Number(draft.sessionCount),
             price: offerPrice, originalPrice: basePrice, isActive: draft.isActive, trialDays: draft.trial ? 7 : 0,
             sortOrder: Number(draft.sortOrder), features: draft.features.split("\n").map((line) => line.trim()).filter(Boolean),
-            access: {
-              chat: draft.chat, workouts: draft.workouts, nutrition: draft.nutrition, coachBooking: draft.coachBooking,
-              customWorkoutLimit: draft.customWorkoutLimit === "" ? null : Number(draft.customWorkoutLimit)
-            }
+            access: { coachBooking: draft.coachBooking, chat: draft.chat }
           };
           this.membershipSaving = true;
           this.membershipError = "";
@@ -4290,7 +4367,7 @@
             };
             return featurePages[String(this.activeTableName || "").toLowerCase()] || "Database";
           }
-          return { users: "Users", "user-detail": "User Detail", coaches: "Coaches", "audit-logs": "Audit Logs", payments: "Payments", memberships: "Memberships", support: "Support Requests", "coach-reports": "Coach Reports" }[this.currentView] || "";
+          return { users: "Users", "user-detail": "User Detail", coaches: "Coaches", "audit-logs": "Audit Logs", payments: "Payments", memberships: "Memberships", commerce: "Promo codes and session packs", support: "Support Requests", "coach-reports": "Coach Reports" }[this.currentView] || "";
         },
 
         refreshAdminData() {
@@ -4442,8 +4519,9 @@
             const searchMatch = this.matchesAdminColumnSearch({
               user: `${p.user?.fullName || ""} ${p.user?.email || ""}`,
               amount: `${p.amount ?? ""} ${p.currency || "INR"} ${this.formatCurrency(p.amount, p.currency)}`,
-              purpose: p.purpose,
+              purpose: `${p.packageQuote?.name || ""} ${p.packageQuote?.promoCode || ""} ${p.purpose}`,
               method: p.method ?? p.providerMethod,
+              transaction: p.transactionId,
               status: p.status,
               when: p.createdAt
             }, f.searchColumn, search);
@@ -4464,7 +4542,8 @@
 
         formatCurrency(amount, currency) {
           const value = Number(amount) || 0;
-          return `${currency || "INR"} ${value.toFixed(2)}`;
+          const digits = Number.isInteger(value) ? 0 : 2;
+          return new Intl.NumberFormat("en-IN", { style: "currency", currency: currency || "INR", minimumFractionDigits: digits, maximumFractionDigits: 2 }).format(value);
         },
 
         // ================= AUDIT LOG WRITER =================

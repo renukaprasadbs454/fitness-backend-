@@ -12,6 +12,7 @@ Base path: `/api/v1` (deployment may configure API version). Authenticated endpo
 - `GET /privacy/me` — notice, enabled purposes, current choice, consent history, requests, grievances, active nominees.
 - `PUT /privacy/me/consents/:purposeKey` — `{ "granted": true|false }`; appends a versioned affirmative choice. Essential purposes cannot be withdrawn here. Withdrawal of `notifications` also switches push categories off.
 - `POST /privacy/me/requests` — access, correction, or deletion request (`type`, `subject`, `details`, optional `requestedFields`). This records a request; it does not itself erase data.
+- `POST /privacy/me/delete-account` — `{ "password": "..." }`; permanently deletes the signed-in client account at once. Payment, membership and session-credit rows stay on an anonymous, disabled user row. Coach and admin accounts get 403 and use a deletion request.
 - `POST /privacy/me/grievances` — submit a privacy grievance; response includes a reference.
 - `GET /privacy/me/export?format=json|csv` — streams only the signed-in person's scoped records, with private/no-store headers.
 - `POST /privacy/me/nominees` and `DELETE /privacy/me/nominees/:id` — maintain up to five unverified nominees. No nominee data access is granted.

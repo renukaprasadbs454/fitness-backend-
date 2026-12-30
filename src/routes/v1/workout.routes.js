@@ -10,12 +10,10 @@ const upload = require("../../middlewares/upload.middleware");
 const asyncHandler = require("../../utils/asyncHandler");
 const ApiResponse = require("../../utils/ApiResponse");
 const workoutImages = require("../../services/workoutImage.service");
-const { requireMembershipFeature } = require("../../middlewares/membership.middleware");
 
 const CACHE_PREFIX = "/api/v1/workouts";
-const workoutAccess = requireMembershipFeature("workouts");
 
-router.post("/images/private", authenticate, workoutAccess, upload.single("file"), asyncHandler(async (req, res) => {
+router.post("/images/private", authenticate, upload.single("file"), asyncHandler(async (req, res) => {
   const imageUrl = await workoutImages.upload(req.file, "private");
   return ApiResponse.success(res, 201, "Workout image uploaded", { imageUrl });
 }));
@@ -44,7 +42,7 @@ router.get("/images/:visibility/:filename", workoutImages.serve);
  *     responses:
  *       200: { description: Recommended workouts retrieved }
  */
-router.get("/recommended", authenticate, workoutAccess, workoutController.recommended);
+router.get("/recommended", authenticate, workoutController.recommended);
 
 /**
  * @swagger
@@ -59,7 +57,6 @@ router.get("/recommended", authenticate, workoutAccess, workoutController.recomm
 router.post(
   "/schedule",
   authenticate,
-  workoutAccess,
   validate(schemas.scheduleWorkout),
   workoutController.scheduleWorkout
 );
@@ -295,7 +292,6 @@ router.delete(
 router.post(
   "/:id/complete",
   authenticate,
-  workoutAccess,
   validate(schemas.completePlan),
   workoutController.completePlan
 );

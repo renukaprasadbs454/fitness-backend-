@@ -46,6 +46,7 @@ function verifyWebhook(bytes, signature) {
 module.exports = {
   configured, findLink, findLinkForPayment, verifyWebhook,
   createLink: (body) => request("/payment_links", body),
+  cancelLink: (id) => request(`/payment_links/${encodeURIComponent(id)}/cancel`, {}),
   getLink: (id) => request(`/payment_links/${encodeURIComponent(id)}`),
   getPayment: (id) => request(`/payments/${encodeURIComponent(id)}`)
 };

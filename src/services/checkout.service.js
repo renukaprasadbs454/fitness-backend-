@@ -2,6 +2,7 @@ const prisma = require("../database/prismaClient");
 const razorpay = require("./razorpay.service");
 const catalog = require("./commerceCatalog.service");
 const ApiError = require("../utils/ApiError");
+const { sendReceipt } = require("./receipt.service");
 const logger = require("../config/logger");
 
 const methods = { card: "CARD", upi: "UPI", netbanking: "NETBANKING", wallet: "WALLET" };
@@ -13,7 +14,9 @@ function toDto(payment) {
     id, status, expiresAt, transactionId,
     checkoutUrl: status === "PENDING" && expiresAt > new Date() ? payment.checkoutUrl : null,
     name: quote.name, purpose: payment.purpose, basePaise: quote.basePaise,
-    discountPaise: quote.discountPaise, amountPaise: quote.amountPaise, currency: payment.currency
+    discountPaise: quote.discountPaise, amountPaise: quote.amountPaise, currency: payment.currency,
+    durationMonths: quote.durationMonths, durationDays: quote.durationDays, sessionCount: quote.sessionCount, packSize: quote.packSize,
+    color: quote.color
   };
 }
 
@@ -63,13 +66,23 @@ async function reconcile(record, link, captured, knownPaymentId) {
   return prisma.payment.findUnique({ where: { id: record.id } });
 }
 
+/** How a paid plan relates to the client's previous paid plan, by price before promo codes. */
+function planChange(previous, packageId, quote) {
+  if (!previous) return "NEW";
+  if (previous.packageId === packageId) return "RENEWED";
+  const difference = quote.basePaise - (previous.payment?.packageQuote?.basePaise ?? Math.round(Number(previous.package.price) * 100));
+  if (difference === 0) return "CHANGED";
+  return difference > 0 ? "UPGRADED" : "DOWNGRADED";
+}
+
 async function confirm(record, link, payment) {
   const refundedPaise = Number(payment.amount_refunded ?? 0);
   if (!Number.isInteger(refundedPaise) || refundedPaise < 0 || refundedPaise > payment.amount) {
     throw ApiError.conflict("Razorpay returned an invalid refund amount.");
   }
   const fullyRefunded = refundedPaise >= payment.amount;
-  return prisma.$transaction(async (db) => {
+  let newlyPaid = false;
+  const confirmed = await prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT id FROM public.users WHERE id = ${record.userId} FOR UPDATE`;
     const current = await db.payment.findUniqueOrThrow({ where: { id: record.id } });
     if (current.transactionId && current.transactionId !== payment.id) throw ApiError.conflict("Checkout already has a different captured payment.");
@@ -90,23 +103,26 @@ async function confirm(record, link, payment) {
       return result;
     }
     if (current.status === "SUCCESS") return result;
+    newlyPaid = true;
     const quote = current.packageQuote;
     if (current.purpose === "SUBSCRIPTION") {
       const currentPaid = await db.membership.findFirst({
         where: { userId: current.userId, source: "PAYMENT", revokedAt: null, endsAt: { gt: now } },
         orderBy: { endsAt: "desc" }
       });
+      const previous = await db.membership.findFirst({
+        where: { userId: current.userId, source: "PAYMENT", revokedAt: null }, orderBy: { createdAt: "desc" },
+        include: { package: { select: { name: true, price: true } }, payment: { select: { packageQuote: true } } }
+      });
       const endFrom = currentPaid?.endsAt ?? now;
       await db.membership.create({
         data: {
           userId: current.userId, packageId: current.referenceId, paymentId: current.id,
-          source: "PAYMENT", startsAt: now, endsAt: endsAfter(endFrom, quote)
+          source: "PAYMENT", startsAt: now, endsAt: endsAfter(endFrom, quote),
+          sessionCount: quote.sessionCount ?? null,
+          planChange: planChange(previous, current.referenceId, quote), previousPlan: previous?.package.name ?? null
         }
       });
-      if (currentPaid && currentPaid.packageId !== current.referenceId) {
-        // Keep the previous paid plan available if the new charge is refunded.
-        logger.info("Paid membership tier changed", { paymentId: current.id, previousPackageId: currentPaid.packageId, packageId: current.referenceId });
-      }
     } else {
       await db.sessionCredit.createMany({
         data: Array.from({ length: quote.packSize }, () => ({ userId: current.userId, paymentId: current.id }))
@@ -114,6 +130,9 @@ async function confirm(record, link, payment) {
     }
     return result;
   });
+  // Not awaited, so a slow mail server can't hold up Razorpay's webhook.
+  if (newlyPaid) void sendReceipt(confirmed);
+  return confirmed;
 }
 
 async function saveLink(payment, link) {
@@ -238,4 +257,4 @@ async function reconcileExpired() {
   }
 }
 
-module.exports = { start, get, list, webhook, reconcileExpired };
+module.exports = { planChange, start, get, list, webhook, reconcileExpired };

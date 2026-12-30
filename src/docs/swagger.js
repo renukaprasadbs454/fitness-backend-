@@ -90,6 +90,7 @@ const options = {
             originalPrice: { type: "number", example: 5997 },
             features: { type: "array", items: { type: "string" }, example: ["2 coach sessions included"] },
             badge: { type: "string", example: "MOST POPULAR" },
+            color: { type: "string", example: "#2563EB" },
             isActive: { type: "boolean" },
             sortOrder: { type: "integer" }
           }
