@@ -36,7 +36,7 @@ Expo web uses Razorpay when the backend is configured. Native builds expose the 
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_MEMBERSHIP=true`
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_SESSION_PACK=true`
 
-The settings default to disabled. Memberships may use Razorpay on phones only while they sell in-person classes: Apple and Google require their own billing for plans that unlock app features. That is why workouts, nutrition and coach chat are not tied to a plan. Live one-to-one coaching may use Razorpay. Set a flag only for products that fit these rules.
+The settings default to disabled. Plans and session packs may use Razorpay on phones only while they sell live one-to-one coaching: Apple and Google require their own billing for plans that unlock app features, and Apple also for live group sessions. That is why workouts, nutrition and coach chat are not tied to a plan. Set a flag only for products that fit these rules.
 
 ## Verify before switching to live keys
 
