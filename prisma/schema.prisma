@@ -737,6 +737,9 @@ model Appointment {
   bookingKind     BookingKind       @default(STANDARD) @map("booking_kind")
   consultation    ConsultationClaim?
   sessionCredit   SessionCredit?
+  // The plan whose included sessions this booking used, if that plan has a limit.
+  membershipId    String?           @map("membership_id")
+  membership      Membership?       @relation(fields: [membershipId], references: [id], onDelete: SetNull)
   reminderSentAt  DateTime?         @map("reminder_sent_at")
   // Video-call link for the session. Either pasted by the coach/admin (MANUAL)
   // or generated through the platform's connected Google account (GOOGLE_MEET),
@@ -749,6 +752,7 @@ model Appointment {
 
   @@index([coachId, scheduledAt])
   @@index([userId, scheduledAt])
+  @@index([membershipId])
   @@map("appointments")
   @@schema("public")
 }
@@ -1111,6 +1115,7 @@ model Package {
   description    String?
   durationMonths Int      @map("duration_months")
   durationDays   Int?     @map("duration_days")
+  sessionCount   Int?     @map("session_count") // 1:1 sessions included; null means no limit
   price          Decimal  @db.Decimal(10, 2) // total price for the whole duration
   originalPrice  Decimal  @map("original_price") @db.Decimal(10, 2) // struck-through MRP
   currency       String   @default("INR")
@@ -1149,6 +1154,10 @@ model Membership {
   endsAt     DateTime         @map("ends_at")
   revokedAt  DateTime?        @map("revoked_at")
   createdAt  DateTime         @default(now()) @map("created_at")
+  // Copied from the package when the plan starts, so later price-list edits don't change it.
+  sessionCount Int?           @map("session_count")
+  sessionsUsed Int            @default(0) @map("sessions_used")
+  appointments Appointment[]
 
   @@index([userId, endsAt])
   @@index([endsAt])

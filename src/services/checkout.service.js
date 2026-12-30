@@ -100,7 +100,8 @@ async function confirm(record, link, payment) {
       await db.membership.create({
         data: {
           userId: current.userId, packageId: current.referenceId, paymentId: current.id,
-          source: "PAYMENT", startsAt: now, endsAt: endsAfter(endFrom, quote)
+          source: "PAYMENT", startsAt: now, endsAt: endsAfter(endFrom, quote),
+          sessionCount: quote.sessionCount ?? null
         }
       });
       if (currentPaid && currentPaid.packageId !== current.referenceId) {

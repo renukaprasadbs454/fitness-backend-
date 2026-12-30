@@ -43,7 +43,8 @@ async function getProduct(db, userId, input) {
     if (!pkg) throw ApiError.notFound("Package not found.");
     return {
       purpose: "SUBSCRIPTION", referenceId: pkg.id, currency: pkg.currency, name: pkg.name,
-      basePaise: paise(pkg.price), durationMonths: pkg.durationMonths, durationDays: pkg.durationDays
+      basePaise: paise(pkg.price), durationMonths: pkg.durationMonths, durationDays: pkg.durationDays,
+      sessionCount: pkg.sessionCount
     };
   }
   await requireActiveMembership(userId, db);

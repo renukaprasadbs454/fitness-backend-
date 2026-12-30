@@ -5,6 +5,7 @@ const ApiError = require("../utils/ApiError");
 const logger = require("../config/logger");
 const activityFeed = require("./activityFeed.service");
 const meetingService = require("./meeting.service");
+const membershipService = require("./membership.service");
 const chatService = require("./chat.service");
 const chatRepository = require("../repositories/chat.repository");
 const notificationService = require("./notification.service");
@@ -110,9 +111,12 @@ async function create(userId, {
       ? await db.sessionCredit.findFirst({ where: commerce.activeCredit(userId), orderBy: { createdAt: "asc" } })
       : null;
     if (bookingKind === "SESSION_CREDIT" && !credit) throw ApiError.conflict("No extra session credits are available.");
+    const membershipId = bookingKind === "STANDARD" && user.role === "USER"
+      ? await membershipService.takeSession(userId, startsAt, db)
+      : null;
     const appointment = await appointmentRepository.create({
       userId, coachId, title: phoneHash ? "Free consultation" : title, scheduledAt: startsAt,
-      durationMinutes: sessionLength, notes, bookingKind
+      durationMinutes: sessionLength, notes, bookingKind, membershipId
     }, db);
     if (phoneHash) {
       const claim = await db.consultationClaim.createMany({
@@ -301,6 +305,12 @@ async function updateStatus(userId, userRole, id, status) {
     throw ApiError.forbidden("You can only cancel your own appointment");
   }
 
+  // Otherwise a client could attend a paid session and then cancel it to get it back.
+  const isPaidSession = appointment.membershipId || appointment.bookingKind === "SESSION_CREDIT";
+  if (status === "CANCELLED" && isOwner && userRole === "USER" && isPaidSession && appointment.scheduledAt <= new Date()) {
+    throw ApiError.badRequest("This session has already started, so it can't be cancelled. Ask your coach if it didn't take place.");
+  }
+
   const wasAlreadyCancelled = appointment.status === "CANCELLED";
   let updated = await appointmentRepository.updateStatus(id, status);
 
@@ -368,6 +378,10 @@ async function reschedule(userId, userRole, id, { scheduledAt, durationMinutes }
     const current = await db.appointment.findUniqueOrThrow({ where: { id } });
     if (["CANCELLED", "COMPLETED"].includes(current.status)) {
       throw ApiError.badRequest("Cannot reschedule a cancelled or completed appointment");
+    }
+    if (isOwner && userRole === "USER" && current.membershipId) {
+      const plan = await db.membership.findUnique({ where: { id: current.membershipId } });
+      if (plan && plan.endsAt <= new Date(scheduledAt)) throw ApiError.badRequest("Your plan ends before this date. Choose an earlier time.");
     }
     // Coaches and admins can move bookings outside client-facing availability.
     await assertNoConflict(appointment.coachId, scheduledAt, requestedDuration, id, {
@@ -527,8 +541,9 @@ async function scheduleSessions(coachUserId, { userId, coachId, title, scheduled
       let appointment = await prisma.$transaction(async (db) => {
         await db.$queryRaw`SELECT id FROM public.coaches WHERE id = ${coach.id} FOR UPDATE`;
         await assertNoConflict(coach.id, when, durationMinutes, undefined, { checkAvailability: false, db });
+        const membershipId = await membershipService.takeSession(userId, when, db);
         return appointmentRepository.create({
-          userId, coachId: coach.id, title, scheduledAt: when, durationMinutes, notes, status: "CONFIRMED",
+          userId, coachId: coach.id, title, scheduledAt: when, durationMinutes, notes, status: "CONFIRMED", membershipId,
           ...(meetingLink ? { meetingLink, meetingProvider: "MANUAL" } : {})
         }, db);
       });

@@ -78,15 +78,21 @@ const appointmentRepository = {
   updateStatus: (id, status) => prisma.$transaction(async (db) => {
     await db.$queryRaw`SELECT id FROM public.appointments WHERE id = ${id} FOR UPDATE`;
     const current = await db.appointment.findUniqueOrThrow({ where: { id } });
-    if (current.bookingKind !== "STANDARD" && current.status === "CANCELLED" && status !== "CANCELLED") {
-      throw ApiError.conflict("A cancelled consultation or credit booking cannot be reopened.");
+    // Bookings that used something paid for or one-time can't be undone and redone freely.
+    if ((current.bookingKind !== "STANDARD" || current.membershipId) && current.status === "CANCELLED" && status !== "CANCELLED") {
+      throw ApiError.conflict("A cancelled booking cannot be reopened. Please book a new session.");
     }
-    if (current.bookingKind === "SESSION_CREDIT" && current.status === "COMPLETED" && status !== "COMPLETED") {
-      throw ApiError.conflict("A completed credit booking cannot be changed.");
+    if ((current.bookingKind === "SESSION_CREDIT" || current.membershipId) && current.status === "COMPLETED" && status !== "COMPLETED") {
+      throw ApiError.conflict("A completed booking cannot be changed.");
     }
     const appointment = await db.appointment.update({ where: { id }, data: { status }, include: includeShape });
     if (status === "CANCELLED" && current.bookingKind === "SESSION_CREDIT") {
       await db.sessionCredit.updateMany({ where: { appointmentId: id }, data: { appointmentId: null, usedAt: null } });
+    }
+    if (status === "CANCELLED" && current.status !== "CANCELLED" && current.membershipId) {
+      await db.membership.updateMany({
+        where: { id: current.membershipId, sessionsUsed: { gt: 0 } }, data: { sessionsUsed: { decrement: 1 } }
+      });
     }
     return appointment;
   }),

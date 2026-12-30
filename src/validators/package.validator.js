@@ -17,6 +17,7 @@ const packageBody = z.object({
   description: z.string().trim().max(1500).nullable().optional(),
   durationMonths: z.number().int().min(1).max(60),
   durationDays: z.number().int().min(1).max(1825).nullable().optional(),
+  sessionCount: z.number().int().min(1).max(1000).nullable().optional(),
   price,
   originalPrice: price,
   features: z.array(z.string().trim().min(1).max(120)).max(12).optional(),

@@ -13,6 +13,7 @@ function toDto(pkg) {
     description: pkg.description,
     durationMonths: pkg.durationMonths,
     durationDays: pkg.durationDays,
+    sessionCount: pkg.sessionCount,
     price,
     originalPrice,
     pricePerMonth: Math.round(price / pkg.durationMonths),

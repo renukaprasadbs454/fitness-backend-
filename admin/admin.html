@@ -1703,7 +1703,7 @@
                   <div class="flex items-start justify-between gap-2"><h2 class="font-semibold" x-text="pkg.name"></h2>
                     <span class="text-xs text-slate-400" x-text="pkg.archivedAt ? 'Archived' : pkg.isActive ? 'Active' : 'Inactive'"></span>
                   </div>
-                  <p class="text-sm text-slate-400" x-text="formatCurrency(pkg.price, pkg.currency) + ' · ' + (pkg.durationDays ? pkg.durationDays + ' days' : pkg.durationMonths + ' months')"></p>
+                  <p class="text-sm text-slate-400" x-text="formatCurrency(pkg.price, pkg.currency) + ' · ' + (pkg.durationDays ? pkg.durationDays + ' days' : pkg.durationMonths + ' months') + ' · ' + (pkg.sessionCount ? pkg.sessionCount + ' sessions' : 'Unlimited sessions')"></p>
                   <p x-show="pkg.description" class="text-sm text-slate-400" x-text="pkg.description"></p>
                   <div x-show="!pkg.archivedAt" class="flex flex-wrap gap-3 text-sm">
                     <button type="button" @click="openPackageEditor(pkg)" class="text-primary">Edit</button>
@@ -1727,6 +1727,7 @@
                 </label>
                 <label x-show="packageDraft.cycle === 'days'" class="text-sm">Days<input type="number" x-model.number="packageDraft.days" min="1" max="1825" :required="packageDraft.cycle === 'days'"></label>
                 <label x-show="packageDraft.cycle === 'months'" class="text-sm">Months<input type="number" x-model.number="packageDraft.months" min="1" max="60" :required="packageDraft.cycle === 'months'"></label>
+                <label class="text-sm">Number of 1:1 sessions<input type="number" x-model.number="packageDraft.sessionCount" min="1" max="1000" step="1" placeholder="Unlimited"></label>
                 <label class="text-sm">Base price (₹)<input type="number" x-model.number="packageDraft.basePrice" required min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Offer price (₹)<input type="number" x-model.number="packageDraft.offerPrice" min="0.01" max="1000000" step="0.01"></label>
                 <label class="text-sm">Display order<input type="number" x-model.number="packageDraft.sortOrder" min="0" max="1000"></label>
@@ -1780,7 +1781,7 @@
               <template x-for="item in membershipRows" :key="item.id">
                 <div class="flex flex-wrap justify-between gap-2 border-t border-dark-border pt-3 text-sm">
                   <div><p class="font-semibold" x-text="item.user.fullName"></p><p class="text-slate-400" x-text="item.user.email"></p></div>
-                  <div><p x-text="item.package.name + ' · ' + item.source"></p><p class="text-slate-400" x-text="formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)"></p></div>
+                  <div><p x-text="item.package.name + ' · ' + item.source"></p><p x-show="item.sessionCount" class="text-slate-400" x-text="item.sessionsUsed + ' of ' + item.sessionCount + ' sessions used'"></p><p class="text-slate-400" x-text="formatDateTime(item.startsAt) + ' – ' + formatDateTime(item.endsAt)"></p></div>
                   <div><p x-text="item.status"></p><p x-show="item.transactionId" class="text-slate-400" x-text="item.transactionId"></p></div>
                 </div>
               </template>
@@ -4158,7 +4159,7 @@
             basePrice: pkg?.originalPrice ?? "", offerPrice: pkg && pkg.price < pkg.originalPrice ? pkg.price : "",
             sortOrder: pkg?.sortOrder ?? 0, trial: pkg?.trialDays === 7, isActive: pkg?.isActive ?? true,
             features: (pkg?.features ?? []).join("\n"),
-            coachBooking: pkg?.access?.coachBooking !== false
+            coachBooking: pkg?.access?.coachBooking !== false, sessionCount: pkg?.sessionCount ?? ""
           };
           this.packageEditor = true;
           this.membershipError = "";
@@ -4179,6 +4180,7 @@
           const payload = {
             name: draft.name, tagline: draft.tagline.trim() || null, badge: draft.badge.trim() || null,
             description: draft.description.trim() || null, durationMonths: months, durationDays: customDays,
+            sessionCount: draft.sessionCount === "" || draft.sessionCount == null ? null : Number(draft.sessionCount),
             price: offerPrice, originalPrice: basePrice, isActive: draft.isActive, trialDays: draft.trial ? 7 : 0,
             sortOrder: Number(draft.sortOrder), features: draft.features.split("\n").map((line) => line.trim()).filter(Boolean),
             access: { coachBooking: draft.coachBooking }

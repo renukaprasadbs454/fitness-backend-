@@ -23,6 +23,10 @@ With those variables unset, a client with a verified account email books using t
 
 ## Configure the catalog in Admin
 
+In **Memberships**, set each plan's validity and **Number of 1:1 sessions**. Leave the number blank for no limit; existing plans stay unlimited until you set one. A booking uses one session, whether the client or the coach makes it, and it must take place before the plan ends. Cancelling before the start time gives the session back. Changing a plan affects new purchases only.
+
+Plan names, descriptions and highlights must describe coaching sessions, not app features such as workouts or chat, or the app stores may ask for their own billing.
+
 Open **Memberships → Promo codes and session packs**. Set the prices and availability for the 12-, 24-, and 36-session packs. Create a promo code with a percentage or fixed INR discount. Set its eligible products, dates, and redemption limits as needed.
 
 A pending hosted checkout reserves a limited promo redemption. An expired or cancelled link releases the reservation after verification with Razorpay. Memberships begin after capture. A paid plan change takes effect immediately and adds the purchased duration after the remaining paid time. A full refund revokes the membership created by that payment or makes its remaining session credits unavailable. A cancelled credit booking returns its credit if the purchase is still paid. A consultation counts once a booking succeeds, including if it is later cancelled.
@@ -36,7 +40,7 @@ Expo web uses Razorpay when the backend is configured. Native builds expose the 
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_MEMBERSHIP=true`
 - `EXPO_PUBLIC_RAZORPAY_ANDROID_SESSION_PACK=true`
 
-The settings default to disabled. Plans and session packs may use Razorpay on phones only while they sell live one-to-one coaching: Apple and Google require their own billing for plans that unlock app features, and Apple also for live group sessions. That is why workouts, nutrition and coach chat are not tied to a plan. Set a flag only for products that fit these rules.
+The settings default to disabled. Plans and session packs may use Razorpay on phones only while they sell live one-to-one coaching: Apple and Google require their own billing for plans that unlock app features, and Apple also for live group sessions. That is why workouts, nutrition and coach chat are not tied to a plan. Set a flag only for products that fit these rules. The app's `eas.json` turns all four on for preview and production builds.
 
 ## Verify before switching to live keys
 
